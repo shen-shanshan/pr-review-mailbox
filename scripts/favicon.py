@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Write site/favicon.png: the reviewer's GitHub avatar cut to a circle
-with a thin black ring.
+with a thin dark blue ring.
 
 Browsers show favicons as-is (CSS cannot round them), so the circle is baked
 into a transparent PNG. Run by .github/workflows/update.yml on every run, so
@@ -23,8 +23,8 @@ from mailbox.config import ROOT, load_settings  # noqa: E402
 
 SIZE = 128
 SUPERSAMPLE = 4  # draw everything larger, then downscale, for smooth edges
-BORDER = 4       # black ring width at SIZE (about 1 px at a 32 px tab icon)
-BORDER_COLOR = (0, 0, 0, 255)
+BORDER = 4       # ring width at SIZE (about 1 px at a 32 px tab icon)
+BORDER_COLOR = (0x0B, 0x3D, 0x91, 255)  # dark blue #0b3d91
 
 
 def circle_icon(avatar: Image.Image, size: int = SIZE, border: int = BORDER) -> Image.Image:
