@@ -1,6 +1,6 @@
 # pr-review-mailbox Design
 
-Status: v0.18 (2027-01-01), deployed.
+Status: v0.19 (2027-01-01), deployed.
 
 This document is the single source of truth for the design of this project. Every design change or new feature must update it in the same change (see `AGENTS.md`).
 
@@ -313,7 +313,7 @@ Single page, English, static.
 - Tags on each row are clickable and add a filter; filters across dimensions are AND-ed, within one dimension OR-ed.
 - Search matches title, number, author and requester.
 - Group-by, filters and search are kept in the URL hash so a view can be shared.
-- Icons: the favicon, the `apple-touch-icon` and the header logo are the reviewer's GitHub avatar, so they follow avatar changes. The favicon must be round, and browsers do not apply CSS to favicons, so `scripts/favicon.py` (run by the workflow after `sync.py`) downloads `https://github.com/<reviewer>.png` and writes `site/favicon.png`: 128 px, cut to a circle with a 4x supersampled anti-aliased mask on a transparent background (generated, git-ignored; a failure only warns). The header logo loads `https://github.com/<reviewer>.png` directly and is rounded with CSS; iOS rounds the `apple-touch-icon` itself. The login in `site/index.html` must match `reviewer` in `config/settings.yaml`.
+- Icons: the favicon, the `apple-touch-icon` and the header logo are the reviewer's GitHub avatar, so they follow avatar changes. The favicon must be round, and browsers do not apply CSS to favicons, so `scripts/favicon.py` (run by the workflow after `sync.py`) downloads `https://github.com/<reviewer>.png` and writes `site/favicon.png`: 128 px, cut to a circle with a 4 px black ring (about 1 px at tab size; invisible on a dark tab bar by nature), drawn at 4x and downscaled once for anti-aliased edges, on a transparent background (generated, git-ignored; a failure only warns). The header logo loads `https://github.com/<reviewer>.png` directly and is rounded with CSS (no black ring; only the favicon has it); iOS rounds the `apple-touch-icon` itself. The login in `site/index.html` must match `reviewer` in `config/settings.yaml`.
 - Font: [LXGW Yozai](https://github.com/lxgw/yozai-font) v0.868 (SIL OFL 1.1), `15px/1.5 "Yozai", -apple-system, "Segoe UI", "Noto Sans", sans-serif` on `body`; every control inherits it (`font: inherit`). The official TTFs are about 15 MB each, so `scripts/build_fonts.py` (dev-only, fonttools + brotli) keeps ASCII, Latin-1, general punctuation, arrows and the UI symbols (▸ ▾ ↻ ☀ ☾ ✉ ✕) as WOFF2 in `site/fonts/` (about 24 KB per weight, committed with `OFL.txt`). Two faces: Regular for 400 and Medium for 500-700 (the release has no Bold, so bold text is Medium). The regular face is preloaded; `font-display: swap`. Self-hosted rather than the `@chinese-fonts/yozai` CDN package: no third-party request, and the CDN has the older v0.85. Subsetting is allowed by the OFL; the reserved names are only "Y.Oz" / "YOz".
 - Theme: follows `prefers-color-scheme` by default; the toggle stores the choice in `localStorage`. An inline script in `<head>` sets the theme before the first paint. Colors are CSS variables on `:root` and `[data-theme="dark"]` (GitHub-like palette, one color per status).
 - Caching: GitHub Pages serves every file with `cache-control: max-age=600`, so a browser could combine a cached old `styles.css` with a newer page (seen 2027-01-01: status colors looked wrong after the recolor). The workflow therefore rewrites the asset links in `site/index.html` to `styles.css?v=<commit>` and `app.js?v=<commit>` before upload; `data.json` is fetched with `cache: "no-cache"`.
@@ -399,3 +399,4 @@ Single page, English, static.
 - 2027-01-01 v0.16: issue events run the sync only for `review-request` issues; concurrency moved to the sync job.
 - 2027-01-01 v0.17: ↻ Reload button (re-fetch data.json in place, for everyone) and a footer Run sync link to the workflow page (maintainer only); ↻ added to the font subset.
 - 2027-01-01 v0.18: VIP requesters (`vips` in settings: Fangzhou-Ai, whx-sjtu) go to the front of the queue, get a VIP note in the bot reply and a VIP badge on the page; a VIP request takes over a PR requested earlier by a non-VIP.
+- 2027-01-01 v0.19: thin black ring around the favicon (header avatar unchanged).

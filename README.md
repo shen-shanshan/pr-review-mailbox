@@ -38,7 +38,7 @@ The page lists PRs requested through this mailbox and PRs that were already revi
 - **↻ Reload** (next to "Updated … ago") loads the latest synced data without reloading the page or losing the current view. It does not start a sync.
 - **Run sync** in the footer is for the owner: it opens the workflow page, where **Run workflow** starts a sync right away.
 - Switch between light and dark themes with the button in the top-right corner.
-- The site icon (browser tab and header) is the reviewer's GitHub avatar, shown as a circle.
+- The site icon (browser tab and header) is the reviewer's GitHub avatar, shown as a circle; the browser-tab icon has a thin black border.
 
 ## How it works
 

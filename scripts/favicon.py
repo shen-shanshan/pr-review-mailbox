@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Write site/favicon.png: the reviewer's GitHub avatar cut to a circle.
+"""Write site/favicon.png: the reviewer's GitHub avatar cut to a circle
+with a thin black ring.
 
 Browsers show favicons as-is (CSS cannot round them), so the circle is baked
 into a transparent PNG. Run by .github/workflows/update.yml on every run, so
@@ -21,17 +22,21 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from mailbox.config import ROOT, load_settings  # noqa: E402
 
 SIZE = 128
-SUPERSAMPLE = 4  # draw the mask larger, then downscale, for a smooth edge
+SUPERSAMPLE = 4  # draw everything larger, then downscale, for smooth edges
+BORDER = 4       # black ring width at SIZE (about 1 px at a 32 px tab icon)
+BORDER_COLOR = (0, 0, 0, 255)
 
 
-def circle_icon(avatar: Image.Image, size: int = SIZE) -> Image.Image:
+def circle_icon(avatar: Image.Image, size: int = SIZE, border: int = BORDER) -> Image.Image:
     big = size * SUPERSAMPLE
     mask = Image.new("L", (big, big), 0)
     ImageDraw.Draw(mask).ellipse((0, 0, big - 1, big - 1), fill=255)
-    mask = mask.resize((size, size), Image.LANCZOS)
-    icon = avatar.convert("RGBA").resize((size, size), Image.LANCZOS)
+    icon = avatar.convert("RGBA").resize((big, big), Image.LANCZOS)
     icon.putalpha(mask)
-    return icon
+    if border:
+        ImageDraw.Draw(icon).ellipse((0, 0, big - 1, big - 1), outline=BORDER_COLOR,
+                                     width=border * SUPERSAMPLE)
+    return icon.resize((size, size), Image.LANCZOS)
 
 
 def main() -> int:
