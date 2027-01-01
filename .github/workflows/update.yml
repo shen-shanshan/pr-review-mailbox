@@ -41,6 +41,10 @@ jobs:
       # A missing favicon must not block the deployment.
       - name: Favicon
         run: python scripts/favicon.py || echo "::warning::could not build favicon.png"
+      # Version the asset URLs so a browser never mixes a cached old
+      # styles.css / app.js with a newer page (Pages caches for 10 min).
+      - name: Cache-bust assets
+        run: sed -i -E "s/(styles\.css|app\.js)\"/\1?v=${GITHUB_SHA::8}\"/" site/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

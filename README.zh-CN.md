@@ -42,7 +42,7 @@ GitHub Actions workflow（[`update.yml`](.github/workflows/update.yml)）每小�
 1. 读取 open 的请求 issue，并搜索已经 review 过的 PR；
 2. 拉取 PR 信息，算出状态和标签；
 3. 按需回复请求 issue、打 label、关闭 issue；
-4. 生成 `data.json`，并把静态页面部署到 GitHub Pages。
+4. 生成 `data.json`，并把静态页面部署到 GitHub Pages；CSS / JS 链接带上 commit 版本号，避免浏览器把缓存的旧文件和新页面混用。
 
 不提交任何数据：每次运行都重新计算，请求 issue 的处理状态保存在机器人评论里的隐藏标记中。完整设计见 [docs/DESIGN.md](docs/DESIGN.md)。
 

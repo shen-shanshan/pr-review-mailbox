@@ -42,7 +42,7 @@ A GitHub Actions workflow ([`update.yml`](.github/workflows/update.yml)) runs ev
 1. reads open request issues and searches PRs already reviewed,
 2. fetches the PRs, works out their status and tags,
 3. replies to, labels and closes request issues as needed,
-4. writes `data.json` and deploys the static page to GitHub Pages.
+4. writes `data.json` and deploys the static page to GitHub Pages, with the CSS / JS links versioned by commit so browsers never mix cached old files with a new page.
 
 No data is committed: everything is recomputed on each run, and the state of request issues is kept in hidden markers in the bot's comments. See [docs/DESIGN.md](docs/DESIGN.md) for the full design.
 
