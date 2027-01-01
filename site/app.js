@@ -122,7 +122,7 @@ function renderStats() {
   box.replaceChildren();
   for (const g of dim("status").groups) {
     const n = prs.filter((p) => p.status === g.id).length;
-    const label = g.id === "done" ? `${g.name} (${state.data.done_retention_days} d)` : g.name;
+    const label = g.id === "merged" ? `${g.name} (${state.data.done_retention_days} d)` : g.name;
     box.append(el("button", {
       class: "stat", type: "button", style: `--c: var(--${g.id})`,
       "aria-pressed": active.size === 1 && active.has(g.id) ? "true" : "false",
@@ -203,8 +203,8 @@ function metaFor(pr) {
     case "approved":
       parts.push(`approved ${ago(r?.submitted_at)} ago`);
       break;
-    case "done":
-      parts.push(`${pr.merged ? "merged" : "closed"} ${ago(pr.closed_at)} ago`);
+    case "merged":
+      parts.push(`merged ${ago(pr.closed_at)} ago`);
       break;
   }
   return parts.join("  ·  ");
@@ -246,7 +246,7 @@ function renderRow(pr) {
 }
 
 function sortPrs(prs, groupId) {
-  if (groupId === "done") {
+  if (groupId === "merged") {
     return prs.sort((a, b) => (b.closed_at || "").localeCompare(a.closed_at || ""));
   }
   return prs.sort((a, b) => a.requested_at.localeCompare(b.requested_at) || a.number - b.number);
@@ -263,9 +263,9 @@ function renderGroups() {
     // Outside the status view, finished PRs sink to the bottom of each group.
     items = sortPrs(items, by.id === "status" ? g.id : null);
     if (by.id !== "status") {
-      items = [...items.filter((p) => p.status !== "done"), ...items.filter((p) => p.status === "done")];
+      items = [...items.filter((p) => p.status !== "merged"), ...items.filter((p) => p.status === "merged")];
     }
-    const open = !(by.id === "status" && g.id === "done");
+    const open = !(by.id === "status" && g.id === "merged");
     box.append(el("details", { class: "group", open },
       el("summary", {},
         el("span", { class: "dot", style: by.id === "status" ? `--c: var(--${g.id})` : null }),

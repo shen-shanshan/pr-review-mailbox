@@ -22,7 +22,7 @@ done_retention_days: 14
 request_label: review-request
 
 # Teams whose approval a repository's ruleset requires for some paths
-# (docs/DESIGN.md §6, "Waiting on CI maintainers"). The file patterns are read
+# (docs/DESIGN.md §6, "Waiting on CI Maintainers"). The file patterns are read
 # live from the ruleset's `required_reviewers` entry for `team_id`. Team
 # membership is not public, so `members` is used unless the token can read
 # the team; keep it in sync with the team page.

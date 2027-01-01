@@ -1,7 +1,7 @@
 import unittest
 
 from helpers import REVIEWER, pr
-from mailbox.status import (APPROVED, DONE, NEEDS_REREVIEW, QUEUED, WAITING_ON_AUTHOR,
+from mailbox.status import (APPROVED, CLOSED, MERGED, NEEDS_REREVIEW, QUEUED, WAITING_ON_AUTHOR,
                             compute_status)
 
 T1, T2, T3 = "2026-12-01T00:00:00Z", "2026-12-02T00:00:00Z", "2026-12-03T00:00:00Z"
@@ -61,9 +61,9 @@ class StatusTest(unittest.TestCase):
         self.assertEqual(self.status(reviews=[("APPROVED", T2)], commits=[T3],
                                      rerequests=[(REVIEWER, T3)]), NEEDS_REREVIEW)
 
-    def test_closed_is_done(self):
-        self.assertEqual(self.status(state="MERGED", merged=True), DONE)
-        self.assertEqual(self.status(state="CLOSED"), DONE)
+    def test_merged_and_closed(self):
+        self.assertEqual(self.status(state="MERGED", merged=True), MERGED)
+        self.assertEqual(self.status(state="CLOSED"), CLOSED)
 
 
 if __name__ == "__main__":

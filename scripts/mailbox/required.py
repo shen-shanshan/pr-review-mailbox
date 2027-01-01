@@ -1,5 +1,5 @@
 """Team approvals that a repository ruleset requires for some paths
-(docs/DESIGN.md §6, "Waiting on CI maintainers")."""
+(docs/DESIGN.md §6, "Waiting on CI Maintainers")."""
 
 from __future__ import annotations
 

@@ -67,7 +67,7 @@ def main() -> int:
     repo_q = " ".join(f"repo:{r}" for r in settings.repo_names.values())
     base_q = f"is:pr reviewed-by:{settings.reviewer} -author:{settings.reviewer} {repo_q}"
     reviewed_open = gh.search_prs(f"{base_q} is:open")
-    reviewed_closed = gh.search_prs(f"{base_q} is:closed closed:>={cutoff[:10]}")
+    reviewed_closed = gh.search_prs(f"{base_q} is:merged merged:>={cutoff[:10]}")
 
     # 3. Fetch every PR that may be tracked.
     wanted = [r for i in open_issues + done_issues for r in i.refs
@@ -107,7 +107,8 @@ def main() -> int:
         if t.override and t.override.hide:
             return False
         if t.pr["state"] != "OPEN":
-            return (t.pr.get("closedAt") or "") >= cutoff
+            # Only merged PRs are listed once finished (status Merged).
+            return bool(t.pr.get("merged")) and (t.pr.get("closedAt") or "") >= cutoff
         return True
 
     items = [t for t in tracked.values() if visible(t)]

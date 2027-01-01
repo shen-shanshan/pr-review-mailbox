@@ -1,6 +1,6 @@
 # pr-review-mailbox Design
 
-Status: v0.9 (2027-01-01), deployed.
+Status: v0.10 (2027-01-01), deployed.
 
 This document is the single source of truth for the design of this project. Every design change or new feature must update it in the same change (see `AGENTS.md`).
 
@@ -37,7 +37,7 @@ A PR is *tracked* if it is in an allowed repository, is not authored by the revi
 
 A tracked PR is removed from the page if it has `hide: true` in `config/overrides.yaml`.
 
-Open tracked PRs are shown in the queue. Tracked PRs merged or closed within the last `done_retention_days` (default 14) are shown in a collapsed "Recently done" section.
+Open tracked PRs are shown in the queue. Tracked PRs merged within the last `done_retention_days` (default 14) are shown in a collapsed "Merged" section; PRs closed without merge are dropped.
 
 ## 3. Architecture
 
@@ -115,7 +115,7 @@ All state is derived each run:
 | "Reported PR X as duplicate" | `<!-- mailbox:dup:<owner>/<repo>#<n> -->` |
 | "Rejected line L" | `<!-- mailbox:reject:<sha1(L)[:12]> -->` |
 | "Closed as finished" | `<!-- mailbox:done:<issue> -->` |
-| Recently done | GitHub search of closed tracked PRs with `closed:>=<today - retention>` plus PRs of recently closed request issues |
+| Merged | GitHub search `is:merged merged:>=<today - retention>` of reviewed PRs, plus merged PRs of request issues completed within the retention |
 | Manual adjustments | `config/overrides.yaml` on `master` |
 
 Because acknowledgements and notifications are keyed by hidden markers, every run is idempotent: a failed or repeated run never posts a duplicate comment.
@@ -175,18 +175,20 @@ Editing the issue re-runs intake; only PRs not yet acknowledged produce new comm
 
 ## 6. Review status model
 
-Computed per open tracked PR from the reviewer's reviews and the PR timeline:
+Computed per tracked PR from the reviewer's reviews and the PR timeline. The table is in display order (stat cards left to right, groups top to bottom); labels are title case as shown on the page.
 
-| Status | Rule |
-|---|---|
-| `Queued` | The reviewer has not reviewed the PR yet. |
-| `Needs re-review` | The reviewer was re-requested after their latest review; or the PR is not approved and the author pushed a commit after the latest review. |
-| `Waiting on author` | The reviewer's latest review is `COMMENTED` or `CHANGES_REQUESTED` and nothing new happened since. |
-| `Waiting on CI maintainers` | Would be `Approved`, but the PR changes a file that a repository ruleset reserves for a team (vllm: `vllm-ci-maintainers` for `.buildkite/**`, `.github/workflows/**`, `docker/**`, `requirements/**`, ...) and no team member's latest review is `APPROVED`, so it cannot be merged yet. |
-| `Approved` | The reviewer's latest non-comment review is `APPROVED` and the reviewer was not re-requested since. Pushes after the approval do not change it (decided 2027-01-01, to keep rebases and small follow-ups from reopening approved PRs). |
-| `Done` | Merged or closed within `done_retention_days`; shown in "Recently done". |
+| Status (id) | Color | Rule |
+|---|---|---|
+| Queued (`queued`) | gray | The reviewer has not reviewed the PR yet. |
+| Waiting on Author (`waiting_on_author`) | red | The reviewer's latest review is `COMMENTED` or `CHANGES_REQUESTED` and nothing new happened since. |
+| Needs Re-Review (`needs_rereview`) | yellow | The reviewer was re-requested after their latest review; or the PR is not approved and the author pushed a commit after the latest review. |
+| Approved (`approved`) | green | The reviewer's latest non-comment review is `APPROVED` and the reviewer was not re-requested since. Pushes after the approval do not change it (decided 2027-01-01, to keep rebases and small follow-ups from reopening approved PRs). |
+| Waiting on CI Maintainers (`waiting_on_ci`) | blue | Would be Approved, but the PR changes a file that a repository ruleset reserves for a team (vllm: `vllm-ci-maintainers` for `.buildkite/**`, `.github/workflows/**`, `docker/**`, `requirements/**`, ...) and no team member's latest review is `APPROVED`, so it cannot be merged yet. |
+| Merged (`merged`) | purple | Merged within `done_retention_days` (default 14). PRs closed without merge (`closed`) are not shown. |
 
-"Pushed after the review" is the latest of: the committer date of the last non-merge commit among the last 20 commits, and the time of a `HeadRefForcePushedEvent`. Merge commits (two or more parents, e.g. merging `main` into the PR branch) do not count, so keeping a branch up to date does not move a PR to `Needs re-review`. The committer date is used (not the author date) because a rebase updates it. `PENDING` (unsubmitted) reviews are ignored.
+Colors are GitHub's palette (light / dark): gray `#6e7781` / `#8b949e`, red `#cf222e` / `#f85149`, yellow `#bf8700` / `#d29922`, green `#1a7f37` / `#3fb950`, blue `#0969da` / `#4493f8`, purple `#8250df` / `#ab7df8`.
+
+"Pushed after the review" is the latest of: the committer date of the last non-merge commit among the last 20 commits, and the time of a `HeadRefForcePushedEvent`. Merge commits (two or more parents, e.g. merging `main` into the PR branch) do not count, so keeping a branch up to date does not move a PR to Needs Re-Review. The committer date is used (not the author date) because a rebase updates it. `PENDING` (unsubmitted) reviews are ignored.
 
 Team approvals (`scripts/mailbox/required.py`, configured as `required_teams` in `config/settings.yaml`):
 
@@ -205,7 +207,7 @@ Initial groups:
 
 | Dimension | Groups |
 |---|---|
-| Status | Queued, Needs re-review, Waiting on author, Waiting on CI maintainers, Approved (+ Recently done) |
+| Status | Queued, Waiting on Author, Needs Re-Review, Approved, Waiting on CI Maintainers, Merged |
 | Repo | vllm, amd-kernels |
 | Model | DeepSeek-V4.1-Flash, GLM-5.4, Kimi, MiniMax-M3.1, Qwen-VL family, MiniCPM, Other |
 | Feature | ViT CUDA Graph, Multimodal, ROCm, amd-kernels FlyDSL, MoE / EPLB, Attention, KV Cache / Offload, Frontend, Other |
@@ -256,7 +258,7 @@ Single page, English, static.
 | (avatar) PR Review Mailbox                [Request a review]    [☀/☾]     |
 | Updated 12 min ago                                                         |
 +---------------------------------------------------------------------------+
-| [Queued 12] [Needs re-review 3] [Waiting on author 8] [Approved 2] [Done 7d 5] |
+| [Queued 12][Waiting on Author 8][Needs Re-Review 3][Approved 2][Waiting on CI Maintainers 1][Merged 5] |
 | vllm 21 · amd-kernels 4 · median wait 3d                                   |
 +---------------------------------------------------------------------------+
 | Group by: (Status) Repo Model Feature Type     Search [____________]      |
@@ -267,15 +269,16 @@ Single page, English, static.
 |       by alice · requested by bob (#4) · waiting 3d · ROCm DSv4.1 Perf      |
 |       note: Blocks the DSv4.1 release                                      |
 |   ...                                                                      |
-| ▸ Needs re-review (3)                                                      |
-| ▸ Waiting on author (8)                                                    |
-| ▸ Approved (2)                                                             |
-| ▸ Recently done (5)                                                        |
+| ▾ Waiting on Author (8)                                                    |
+| ▾ Needs Re-Review (3)                                                      |
+| ▾ Approved (2)                                                             |
+| ▾ Waiting on CI Maintainers (1)                                            |
+| ▸ Merged (5)                                                               |
 +---------------------------------------------------------------------------+
 ```
 
 - Stat cards: one per status, plus a line with the open count, per-repo open counts and the median wait of `Queued` PRs. Clicking a card shows only that status; clicking it again clears the filter.
-- Group by: Status (default), Repo, Model, Feature, Type. Groups are `<details>` elements; all are open except "Recently done" in the Status view. Empty groups are hidden. A PR with several tags in the grouped dimension appears in each of those groups. Inside a group PRs are sorted by request time (Recently done: latest closed first); outside the Status view finished PRs sink to the bottom of each group.
+- Group by: Status (default), Repo, Model, Feature, Type. Groups are `<details>` elements; all are open except "Merged" in the Status view. Empty groups are hidden. A PR with several tags in the grouped dimension appears in each of those groups. Inside a group PRs are sorted by request time (Merged: latest merged first); outside the Status view finished PRs sink to the bottom of each group.
 - Each row: `repo#number`, title, Draft badge, then "by <author> · requested by @<requester> (#<issue>) · <status-specific age>", clickable tags (status colored, `other` omitted), and a note line with the override note and the requesters' notes.
 - Tags on each row are clickable and add a filter; filters across dimensions are AND-ed, within one dimension OR-ed.
 - Search matches title, number, author and requester.
@@ -324,7 +327,7 @@ Single page, English, static.
 }
 ```
 
-`dimensions` lists Status and Repo first, then the configured dimensions, each ending with an `other` group. `state` is `open`, `merged` or `closed`; `queue_position` is set only for `queued` PRs; `needs_team_approval` is non-empty only for `waiting_on_ci` PRs. Request `notes` are whitespace-collapsed and cut to 200 characters when `data.json` is built. `site/data.json` is generated and git-ignored.
+`dimensions` lists Status and Repo first, then the configured dimensions, each ending with an `other` group. `state` is `open` or `merged`; `queue_position` is set only for `queued` PRs; `needs_team_approval` is non-empty only for `waiting_on_ci` PRs. Request `notes` are whitespace-collapsed and cut to 200 characters when `data.json` is built. `site/data.json` is generated and git-ignored.
 
 ## 10. Testing
 
@@ -355,3 +358,4 @@ Single page, English, static.
 - 2027-01-01 v0.7: favicon is a generated round PNG of the avatar (scripts/favicon.py).
 - 2027-01-01 v0.8: removed the "Open requests" header link (and `request_label` from data.json).
 - 2027-01-01 v0.9: new status Waiting on CI maintainers (approved by the reviewer, but a ruleset still requires vllm-ci-maintainers for the changed files); full file list for PRs with more than 100 files; stat cards top-aligned.
+- 2027-01-01 v0.10: statuses renamed to title case and reordered (Queued, Waiting on Author, Needs Re-Review, Approved, Waiting on CI Maintainers, Merged) with new colors (gray, red, yellow, green, blue, purple); Recently done renamed Merged and now lists merged PRs only (status id `done` -> `merged`).

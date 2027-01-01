@@ -22,12 +22,12 @@ The page lists PRs requested through this mailbox and PRs that were already revi
 
 | Status | Meaning |
 |---|---|
-| Queued | Not reviewed yet, in request order |
-| Needs re-review | The author asked for review again, or (if not approved) pushed new commits after the review; merging `main` does not count |
-| Waiting on author | Reviewed; waiting for the author to respond |
-| Waiting on CI maintainers | Approved, but the PR changes CI files (`.buildkite`, `docker`, `requirements`, ... as listed in vllm's ruleset) and still needs an approval from `vllm-ci-maintainers` before it can be merged |
-| Approved | Approved; stays approved after new commits unless review is requested again |
-| Recently done | Merged or closed in the last 14 days |
+| Queued (gray) | Not reviewed yet, in request order |
+| Waiting on Author (red) | Reviewed; waiting for the author to respond |
+| Needs Re-Review (yellow) | The author asked for review again, or (if not approved) pushed new commits after the review; merging `main` does not count |
+| Approved (green) | Approved; stays approved after new commits unless review is requested again |
+| Waiting on CI Maintainers (blue) | Approved, but the PR changes CI files (`.buildkite`, `docker`, `requirements`, ... as listed in vllm's ruleset) and still needs an approval from `vllm-ci-maintainers` before it can be merged |
+| Merged (purple) | Merged in the last 14 days (PRs closed without merge are not shown) |
 
 - Stat cards at the top count each status; click one to show only that status.
 - **Group by** Status, Repo, Model, Feature or Type. PRs are tagged automatically from their title tags, labels and changed files.
@@ -52,7 +52,7 @@ All configuration is in `config/` on `master`; a push goes live within minutes.
 
 | File | Purpose |
 |---|---|
-| [`config/settings.yaml`](config/settings.yaml) | Reviewer login, allowed repositories, retention of "Recently done", teams required by rulesets (`required_teams`; keep the `vllm-ci-maintainers` member list up to date) |
+| [`config/settings.yaml`](config/settings.yaml) | Reviewer login, allowed repositories, retention of "Merged", teams required by rulesets (`required_teams`; keep the `vllm-ci-maintainers` member list up to date) |
 | [`config/categories.yaml`](config/categories.yaml) | Rules for the Model, Feature and Type groups (title tags, title regex, labels, changed-file paths, repositories) |
 | [`config/overrides.yaml`](config/overrides.yaml) | Manual adjustments for single PRs: `add` (track without a request), `hide`, `note`, `groups` |
 

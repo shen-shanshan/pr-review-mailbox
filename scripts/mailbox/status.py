@@ -9,15 +9,17 @@ NEEDS_REREVIEW = "needs_rereview"
 WAITING_ON_AUTHOR = "waiting_on_author"
 WAITING_ON_CI = "waiting_on_ci"
 APPROVED = "approved"
-DONE = "done"
+MERGED = "merged"
+CLOSED = "closed"  # closed without merge; not shown on the page
 
+# Display order on the page, left to right.
 STATUSES = [
     (QUEUED, "Queued"),
-    (NEEDS_REREVIEW, "Needs re-review"),
-    (WAITING_ON_AUTHOR, "Waiting on author"),
-    (WAITING_ON_CI, "Waiting on CI maintainers"),
+    (WAITING_ON_AUTHOR, "Waiting on Author"),
+    (NEEDS_REREVIEW, "Needs Re-Review"),
     (APPROVED, "Approved"),
-    (DONE, "Recently done"),
+    (WAITING_ON_CI, "Waiting on CI Maintainers"),
+    (MERGED, "Merged"),
 ]
 
 # Review states that count as "the reviewer reviewed this PR".
@@ -57,7 +59,7 @@ def rerequested_after(pr: dict, reviewer: str, since: str) -> bool:
 
 def compute_status(pr: dict, reviewer: str, teams: list[RequiredTeam] = ()) -> str:
     if pr.get("state") != "OPEN":
-        return DONE
+        return MERGED if pr.get("merged") else CLOSED
     done = reviews(pr)
     if not done:
         return QUEUED
