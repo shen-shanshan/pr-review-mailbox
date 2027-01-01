@@ -1,0 +1,13 @@
+# Manual adjustments of the review queue. See docs/DESIGN.md §8.
+#
+# prs:
+#   - pr: vllm-project/vllm#12345
+#     add: true               # track even without a request or a review
+#     added_at: 2027-01-01    # optional, request time used for queue order
+#     note: "Shown under the PR on the page"
+#     groups:                 # replace the rule result for these dimensions
+#       feature: [rocm]
+#   - pr: vllm-project/vllm#23456
+#     hide: true              # never show this PR
+
+prs: []

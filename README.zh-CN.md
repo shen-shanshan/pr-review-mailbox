@@ -1,0 +1,95 @@
+# pr-review-mailbox
+
+[English](README.md) | 简体中文
+
+[@shen-shanshan](https://github.com/shen-shanshan) 的公开 review 队列和留言信箱：一个 GitHub Pages 网页，展示 [vllm-project/vllm](https://github.com/vllm-project/vllm) 和 [Inferact/amd-kernels](https://github.com/Inferact/amd-kernels) 中正在等待 review 的 PR，并提供一键请求 review 的入口。
+
+**网页：** https://shen-shanshan.github.io/pr-review-mailbox/
+
+## 请求 review
+
+1. 点击网页上的 **Request a review**（或[直接打开表单](https://github.com/shen-shanshan/pr-review-mailbox/issues/new?template=review-request.yml)）。
+2. 按行填写 PR，可以是链接，也可以是 `owner/repo#number`；备注可选。
+3. 提交。几分钟内机器人会回复每个 PR 在队列中的位置，PR 也会出现在网页上。
+4. 每当这些 PR 收到 review，你都会在 issue 里被 @ 通知。
+5. 所有 PR 都合入或关闭后，issue 会自动关闭。
+
+只接受上面两个仓库中处于 open 状态的 PR。已经在队列里的 PR 会关联到之前的请求；没有任何可排队 PR 的 issue 会附上原因后关闭。
+
+## 网页展示内容
+
+网页列出通过本信箱请求的 PR，以及已经 review 过的 PR。GitHub 通过 CODEOWNERS 自动请求的 PR 不在其中。
+
+| 状态 | 含义 |
+|---|---|
+| Queued | 还没 review，按请求时间排队 |
+| Needs re-review | 作者再次请求 review；或者未 approve 时，作者在 review 之后推了新 commit（merge `main` 不算） |
+| Waiting on author | review 过，等待作者回应 |
+| Approved | 已 approve；之后即使有新 commit 也保持 Approved，除非作者再次请求 review |
+| Recently done | 最近 14 天内合入或关闭 |
+
+- 顶部统计卡片显示各状态的数量，点击某张卡片只看该状态。
+- **Group by** 可按 Status、Repo、Model、Feature、Type 分组。PR 会根据标题 tag、label 和改动文件自动打标签。
+- 点击任意标签即可按它筛选；搜索框支持标题、编号、作者和请求者。当前视图保存在 URL 中，可以直接分享。
+- 右上角按钮切换 light / dark 主题。
+
+## 工作原理
+
+GitHub Actions workflow（[`update.yml`](.github/workflows/update.yml)）每小时运行一次，有新建或编辑的请求 issue 时、以及每次 push 到 `master` 时也会运行。它会：
+
+1. 读取 open 的请求 issue，并搜索已经 review 过的 PR；
+2. 拉取 PR 信息，算出状态和标签；
+3. 按需回复请求 issue、打 label、关闭 issue；
+4. 生成 `data.json`，并把静态页面部署到 GitHub Pages。
+
+不提交任何数据：每次运行都重新计算，请求 issue 的处理状态保存在机器人评论里的隐藏标记中。完整设计见 [docs/DESIGN.md](docs/DESIGN.md)。
+
+## 配置（仓库所有者）
+
+所有配置都在 `master` 的 `config/` 目录下，push 后几分钟内生效。
+
+| 文件 | 作用 |
+|---|---|
+| [`config/settings.yaml`](config/settings.yaml) | reviewer 账号、允许的仓库、"Recently done" 的保留天数 |
+| [`config/categories.yaml`](config/categories.yaml) | Model、Feature、Type 分组规则（标题 tag、标题正则、label、改动文件路径、仓库） |
+| [`config/overrides.yaml`](config/overrides.yaml) | 对单个 PR 的手动调整：`add`（不经请求直接加入）、`hide`、`note`、`groups` |
+
+`config/overrides.yaml` 示例：
+
+```yaml
+prs:
+  - pr: vllm-project/vllm#12345
+    add: true
+    note: "Blocks the next release"
+    groups:
+      feature: [rocm]
+  - pr: vllm-project/vllm#23456
+    hide: true
+```
+
+## 本地开发
+
+```bash
+pip install -r requirements.txt
+python -m unittest discover -s tests              # 单元测试
+python scripts/sync.py --dry-run                  # 使用真实数据，不写入 GitHub
+python -m http.server -d site 8000                # 在 http://localhost:8000 预览
+```
+
+`sync.py` 依次尝试 `MAILBOX_TOKEN`、`GITHUB_TOKEN` 和本地 `gh` 登录。加 `--dry-run` 时只打印将要发的评论、label 和关闭操作，不真正执行。
+
+## 部署
+
+1. 把仓库设为 public。
+2. Settings → Pages → Source 选择 **GitHub Actions**。
+3. push 到 `master`（或手动运行 workflow）。第一次运行会创建 label 并部署网页。
+
+workflow 使用内置的 `GITHUB_TOKEN`。只有在它报 search 权限错误时，才需要创建一个只读公开仓库的 fine-grained token，保存为仓库 secret `MAILBOX_TOKEN`。
+
+## 参与贡献
+
+请先阅读 [AGENTS.md](AGENTS.md)。每次调整设计或新增功能，都必须同步更新 [docs/DESIGN.md](docs/DESIGN.md) 和两份 README（[README.md](README.md) 与本文件）。
+
+## 许可证
+
+[GPL-3.0](LICENSE)

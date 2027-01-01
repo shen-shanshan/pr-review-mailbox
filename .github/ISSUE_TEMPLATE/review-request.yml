@@ -1,0 +1,35 @@
+name: Request a review
+description: Ask @shen-shanshan to review pull requests in vllm-project/vllm or Inferact/amd-kernels.
+title: "[Review request] "
+labels: ["review-request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reaching out! After you submit:
+
+        1. A bot replies within a few minutes with each PR's position in the queue, and the PRs show up on the [review queue page](https://shen-shanshan.github.io/pr-review-mailbox/).
+        2. You are mentioned here whenever @shen-shanshan reviews one of the PRs.
+        3. The issue closes automatically once all its PRs are merged or closed.
+
+        Only open PRs in `vllm-project/vllm` and `Inferact/amd-kernels` are accepted. A PR that is already in the queue is linked to its earlier request.
+  - type: textarea
+    id: prs
+    attributes:
+      label: Pull requests
+      description: One PR per line, as a link or as `owner/repo#number`.
+      placeholder: |
+        https://github.com/vllm-project/vllm/pull/12345
+        Inferact/amd-kernels#67
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Optional. What the PRs do, what you would like me to focus on, and any deadline. The first 200 characters are shown on the page.
+      placeholder: |
+        Adds an FP8 path for the DSv4.1 indexer on MI355X. Please focus on the
+        ROCm dispatch and the numerics test. Hoping to land it before the next release.
+    validations:
+      required: false

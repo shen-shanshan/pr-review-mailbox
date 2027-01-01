@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Review queue page
+    url: https://shen-shanshan.github.io/pr-review-mailbox/
+    about: See which pull requests are waiting for review.

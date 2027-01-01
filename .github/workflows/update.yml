@@ -1,0 +1,52 @@
+# Collect tracked PRs, handle review request issues and deploy the page.
+# See docs/DESIGN.md §3.
+name: Update review queue
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  issues:
+    types: [opened, edited, reopened, closed, labeled]
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: update-review-queue
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      # Issue text is read from the API inside sync.py and never
+      # interpolated into this workflow.
+      - name: Sync
+        env:
+          GITHUB_TOKEN: ${{ secrets.MAILBOX_TOKEN || secrets.GITHUB_TOKEN }}
+        run: python scripts/sync.py
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: sync
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

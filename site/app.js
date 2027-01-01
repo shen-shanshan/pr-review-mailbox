@@ -1,0 +1,304 @@
+"use strict";
+
+// PR Review Mailbox page. Reads data.json (written by scripts/sync.py) and
+// renders stat cards, group-by, tag filters and search. View state lives in
+// the URL hash. All GitHub text is inserted with textContent.
+
+const DEFAULT_GROUP = "status";
+const DAY = 86400000;
+
+const state = { data: null, groupBy: DEFAULT_GROUP, filters: new Map(), q: "" };
+const $ = (id) => document.getElementById(id);
+
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === "class") node.className = v;
+    else if (k === "style") node.setAttribute("style", v);
+    else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+    else node.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of children) {
+    if (c === null || c === undefined || c === false) continue;
+    node.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  }
+  return node;
+}
+
+function ago(iso) {
+  if (!iso) return "";
+  const ms = Date.now() - Date.parse(iso);
+  const min = Math.round(ms / 60000);
+  if (min < 60) return `${Math.max(min, 1)} min`;
+  const h = Math.round(min / 60);
+  if (h < 48) return `${h} h`;
+  return `${Math.round(ms / DAY)} d`;
+}
+
+// ---- theme -----------------------------------------------------------------
+
+function initTheme() {
+  $("theme-toggle").addEventListener("click", () => {
+    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem("theme", next); } catch (e) { /* private mode */ }
+  });
+}
+
+// ---- URL hash state --------------------------------------------------------
+
+function readHash() {
+  const params = new URLSearchParams(location.hash.slice(1));
+  const dims = new Set(state.data.dimensions.map((d) => d.id));
+  state.groupBy = dims.has(params.get("group")) ? params.get("group") : DEFAULT_GROUP;
+  state.q = params.get("q") || "";
+  state.filters = new Map();
+  for (const [k, v] of params) {
+    if (dims.has(k) && v) state.filters.set(k, new Set(v.split(",")));
+  }
+}
+
+function writeHash() {
+  const params = new URLSearchParams();
+  if (state.groupBy !== DEFAULT_GROUP) params.set("group", state.groupBy);
+  for (const [k, set] of state.filters) if (set.size) params.set(k, [...set].join(","));
+  if (state.q) params.set("q", state.q);
+  const hash = params.toString();
+  history.replaceState(null, "", hash ? `#${hash}` : location.pathname + location.search);
+}
+
+// ---- helpers ---------------------------------------------------------------
+
+function dim(id) { return state.data.dimensions.find((d) => d.id === id); }
+function groupName(dimId, groupId) {
+  const g = (dim(dimId)?.groups || []).find((x) => x.id === groupId);
+  return g ? g.name : groupId;
+}
+function shortRepo(repo) { return repo.split("/")[1]; }
+
+function matches(pr) {
+  for (const [k, set] of state.filters) {
+    if (set.size && !(pr.tags[k] || []).some((g) => set.has(g))) return false;
+  }
+  if (state.q) {
+    const q = state.q.toLowerCase();
+    const hay = [pr.title, `#${pr.number}`, String(pr.number), pr.author, pr.repo,
+      ...pr.requests.map((r) => r.requester)].join(" ").toLowerCase();
+    if (!hay.includes(q)) return false;
+  }
+  return true;
+}
+
+function toggleFilter(dimId, groupId, only = false) {
+  const set = state.filters.get(dimId) || new Set();
+  if (only) {
+    const same = set.size === 1 && set.has(groupId);
+    state.filters.set(dimId, same ? new Set() : new Set([groupId]));
+  } else {
+    set.has(groupId) ? set.delete(groupId) : set.add(groupId);
+    state.filters.set(dimId, set);
+  }
+  render();
+}
+
+// ---- rendering -------------------------------------------------------------
+
+function renderHeader() {
+  const d = state.data;
+  const repoUrl = `https://github.com/${d.mailbox_repo}`;
+  const reviewer = $("reviewer-link");
+  reviewer.textContent = `@${d.reviewer}`;
+  reviewer.href = `https://github.com/${d.reviewer}`;
+  $("request-btn").href = `${repoUrl}/issues/new?template=review-request.yml`;
+  $("requests-link").href =
+    `${repoUrl}/issues?q=${encodeURIComponent(`is:issue is:open label:${d.request_label}`)}`;
+  $("source-link").href = repoUrl;
+  $("updated").textContent = `Updated ${ago(d.generated_at)} ago · ${new Date(d.generated_at).toLocaleString()}`;
+}
+
+function renderStats() {
+  const prs = state.data.prs;
+  const active = state.filters.get("status") || new Set();
+  const box = $("stats");
+  box.replaceChildren();
+  for (const g of dim("status").groups) {
+    const n = prs.filter((p) => p.status === g.id).length;
+    const label = g.id === "done" ? `${g.name} (${state.data.done_retention_days} d)` : g.name;
+    box.append(el("button", {
+      class: "stat", type: "button", style: `--c: var(--${g.id})`,
+      "aria-pressed": active.size === 1 && active.has(g.id) ? "true" : "false",
+      title: `Show only: ${g.name}`,
+      onclick: () => toggleFilter("status", g.id, true),
+    }, el("span", { class: "stat-value" }, n), el("span", { class: "stat-label" }, label)));
+  }
+
+  const open = prs.filter((p) => p.state === "open");
+  const perRepo = state.data.repos.map((r) => `${shortRepo(r)} ${open.filter((p) => p.repo === r).length}`);
+  const waits = prs.filter((p) => p.status === "queued")
+    .map((p) => Date.now() - Date.parse(p.requested_at)).sort((a, b) => a - b);
+  const parts = [`${open.length} open`, ...perRepo];
+  if (waits.length) {
+    const mid = waits[Math.floor((waits.length - 1) / 2)];
+    parts.push(`median wait in queue ${ago(new Date(Date.now() - mid).toISOString())}`);
+  }
+  $("substats").textContent = parts.join(" · ");
+}
+
+function renderGroupBy() {
+  const box = $("groupby");
+  box.replaceChildren();
+  for (const d of state.data.dimensions) {
+    box.append(el("button", {
+      type: "button", role: "radio", "aria-checked": String(d.id === state.groupBy),
+      onclick: () => { state.groupBy = d.id; render(); },
+    }, d.name));
+  }
+}
+
+function renderFilters() {
+  const box = $("filters");
+  box.replaceChildren();
+  let any = false;
+  for (const [k, set] of state.filters) {
+    for (const g of set) {
+      any = true;
+      box.append(el("button", {
+        class: "badge badge-active", type: "button", title: "Remove filter",
+        onclick: () => toggleFilter(k, g),
+      }, el("span", { class: "dim" }, `${dim(k)?.name || k}:`), groupName(k, g), " ✕"));
+    }
+  }
+  if (any) {
+    box.append(el("button", {
+      class: "clear", type: "button",
+      onclick: () => { state.filters = new Map(); render(); },
+    }, "Clear filters"));
+  }
+  box.hidden = !any;
+}
+
+function metaFor(pr) {
+  const parts = [`by ${pr.author}`];
+  if (pr.requests.length) {
+    const who = pr.requests.map((r) => `@${r.requester} (#${r.issue})`).join(", ");
+    parts.push(`requested by ${who}`);
+  }
+  const r = pr.last_review;
+  switch (pr.status) {
+    case "queued":
+      parts.push(`waiting ${ago(pr.requested_at)}`);
+      if (pr.queue_position) parts.push(`#${pr.queue_position} in queue`);
+      break;
+    case "needs_rereview":
+      parts.push(`updated ${ago(pr.last_push_at)} ago, last reviewed ${ago(r?.submitted_at)} ago`);
+      break;
+    case "waiting_on_author":
+      parts.push(`reviewed ${ago(r?.submitted_at)} ago`);
+      break;
+    case "approved":
+      parts.push(`approved ${ago(r?.submitted_at)} ago`);
+      break;
+    case "done":
+      parts.push(`${pr.merged ? "merged" : "closed"} ${ago(pr.closed_at)} ago`);
+      break;
+  }
+  return parts.join("  ·  ");
+}
+
+function renderRow(pr) {
+  const row = $("row-template").content.firstElementChild.cloneNode(true);
+  const ref = row.querySelector(".pr-ref");
+  ref.textContent = `${shortRepo(pr.repo)}#${pr.number}`;
+  ref.href = pr.url;
+  const title = row.querySelector(".pr-title");
+  title.textContent = pr.title;
+  title.href = pr.url;
+  row.querySelector(".badge-draft").hidden = !pr.draft;
+  row.querySelector(".pr-meta").textContent = metaFor(pr);
+
+  const tags = row.querySelector(".pr-tags");
+  for (const d of state.data.dimensions) {
+    for (const g of pr.tags[d.id] || []) {
+      if (g === "other") continue;
+      const isStatus = d.id === "status";
+      tags.append(el("button", {
+        class: isStatus ? "badge badge-status" : "badge", type: "button",
+        style: isStatus ? `--c: var(--${g})` : null,
+        title: `Filter ${d.name}: ${groupName(d.id, g)}`,
+        onclick: () => toggleFilter(d.id, g),
+      }, groupName(d.id, g)));
+    }
+  }
+
+  const notes = [pr.note, ...pr.requests.filter((r) => r.notes).map((r) => `@${r.requester}: ${r.notes}`)]
+    .filter(Boolean);
+  if (notes.length) {
+    const p = row.querySelector(".pr-note");
+    p.textContent = notes.join("  |  ");
+    p.hidden = false;
+  }
+  return row;
+}
+
+function sortPrs(prs, groupId) {
+  if (groupId === "done") {
+    return prs.sort((a, b) => (b.closed_at || "").localeCompare(a.closed_at || ""));
+  }
+  return prs.sort((a, b) => a.requested_at.localeCompare(b.requested_at) || a.number - b.number);
+}
+
+function renderGroups() {
+  const by = dim(state.groupBy);
+  const prs = state.data.prs.filter(matches);
+  const box = $("groups");
+  box.replaceChildren();
+  for (const g of by.groups) {
+    let items = prs.filter((p) => (p.tags[by.id] || []).includes(g.id));
+    if (!items.length) continue;
+    // Outside the status view, finished PRs sink to the bottom of each group.
+    items = sortPrs(items, by.id === "status" ? g.id : null);
+    if (by.id !== "status") {
+      items = [...items.filter((p) => p.status !== "done"), ...items.filter((p) => p.status === "done")];
+    }
+    const open = !(by.id === "status" && g.id === "done");
+    box.append(el("details", { class: "group", open },
+      el("summary", {},
+        el("span", { class: "dot", style: by.id === "status" ? `--c: var(--${g.id})` : null }),
+        g.name, el("span", { class: "count" }, `(${items.length})`)),
+      el("ul", { class: "prs" }, ...items.map(renderRow))));
+  }
+  $("empty").hidden = box.childElementCount > 0;
+}
+
+function render() {
+  writeHash();
+  renderStats();
+  renderGroupBy();
+  renderFilters();
+  renderGroups();
+}
+
+// ---- boot ------------------------------------------------------------------
+
+async function main() {
+  initTheme();
+  try {
+    const resp = await fetch("data.json", { cache: "no-cache" });
+    if (!resp.ok) throw new Error(`data.json: HTTP ${resp.status}`);
+    state.data = await resp.json();
+  } catch (e) {
+    $("error").textContent = `Could not load the review queue (${e.message}).`;
+    $("error").hidden = false;
+    return;
+  }
+  readHash();
+  renderHeader();
+  const search = $("search");
+  search.value = state.q;
+  search.addEventListener("input", () => { state.q = search.value.trim(); render(); });
+  window.addEventListener("hashchange", () => { readHash(); search.value = state.q; render(); });
+  render();
+}
+
+main();

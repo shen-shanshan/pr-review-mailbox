@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+"""Collect tracked PRs, handle review request issues, write site/data.json.
+
+Run by .github/workflows/update.yml. Locally:
+
+    python scripts/sync.py --dry-run     # read-only, prints planned writes
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from mailbox.build import Tracked, build_data, compute_statuses, queue_positions  # noqa: E402
+from mailbox.config import ROOT, load_categories, load_overrides, load_settings  # noqa: E402
+from mailbox.github import GitHub  # noqa: E402
+from mailbox.intake import RequestIssue, decide, owned_refs  # noqa: E402
+from mailbox.refs import PRRef  # noqa: E402
+
+def iso(t: dt.datetime) -> str:
+    return t.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--dry-run", action="store_true",
+                    help="do not write to GitHub; print the planned writes")
+    ap.add_argument("--out", default=str(ROOT / "site" / "data.json"))
+    args = ap.parse_args()
+
+    settings = load_settings()
+    dimensions = load_categories()
+    overrides = load_overrides(settings)
+    gh = GitHub(dry_run=args.dry_run)
+    box = settings.mailbox_repo
+    now = dt.datetime.now(dt.timezone.utc)
+    cutoff = iso(now - dt.timedelta(days=settings.done_retention_days))
+
+    gh.ensure_label(box, settings.request_label, "0e8a16", "A request to review pull requests")
+    for repo in settings.repo_names.values():
+        gh.ensure_label(box, f"repo:{settings.short(repo)}", "1d76db", f"Requests for {repo}")
+
+    # 1. Request issues: open ones, and ones completed within the retention.
+    def load_issues(state: str, since: str | None = None) -> list[RequestIssue]:
+        out = []
+        for raw in gh.issues(box, settings.request_label, state, since):
+            comments = gh.comments(box, raw["number"]) if raw.get("comments") else []
+            out.append(RequestIssue.from_api(raw, comments, settings))
+        return out
+
+    open_issues = load_issues("open")
+    done_issues = [i for i in load_issues("closed", cutoff)
+                   if i.state_reason == "completed" and (i.closed_at or "") >= cutoff]
+
+    # 2. PRs the reviewer reviewed (open, and closed within the retention).
+    repo_q = " ".join(f"repo:{r}" for r in settings.repo_names.values())
+    base_q = f"is:pr reviewed-by:{settings.reviewer} -author:{settings.reviewer} {repo_q}"
+    reviewed_open = gh.search_prs(f"{base_q} is:open")
+    reviewed_closed = gh.search_prs(f"{base_q} is:closed closed:>={cutoff[:10]}")
+
+    # 3. Fetch every PR that may be tracked.
+    wanted = [r for i in open_issues + done_issues for r in i.refs
+              if settings.canonical_repo(r.repo)]
+    wanted += reviewed_open + reviewed_closed
+    wanted += [ref for ref, o in overrides.items() if o.add]
+    prs = gh.fetch_prs(wanted, settings.reviewer)
+
+    # 4. Tracked set.
+    owner = owned_refs(open_issues, prs, settings)
+    tracked: dict[PRRef, Tracked] = {}
+
+    def track(ref: PRRef, source: str) -> Tracked | None:
+        pr = prs.get(ref)
+        if pr is None:
+            return None
+        if ref not in tracked:
+            tracked[ref] = Tracked(ref, pr, override=overrides.get(ref))
+        tracked[ref].sources.add(source)
+        return tracked[ref]
+
+    by_number = {i.number: i for i in open_issues}
+    for ref, number in owner.items():
+        if (t := track(ref, "request")):
+            t.requests.append(by_number[number])
+    for issue in done_issues:
+        for ref in issue.refs:
+            if issue.acked(ref) and (t := track(ref, "request")):
+                t.requests.append(issue)
+    for ref in reviewed_open + reviewed_closed:
+        track(ref, "reviewed")
+    for ref, o in overrides.items():
+        if o.add:
+            track(ref, "manual")
+
+    def visible(t: Tracked) -> bool:
+        if t.override and t.override.hide:
+            return False
+        if t.pr["state"] != "OPEN":
+            return (t.pr.get("closedAt") or "") >= cutoff
+        return True
+
+    items = [t for t in tracked.values() if visible(t)]
+    status = compute_statuses(items, settings.reviewer)
+    positions = queue_positions(items, status)
+    queue_len = len(positions)
+
+    # 5. Handle open request issues.
+    for issue in open_issues:
+        d = decide(issue, owner, prs, status, positions, queue_len, settings)
+        if d.body:
+            gh.comment(box, issue.number, d.body)
+        if d.labels:
+            gh.add_labels(box, issue.number, d.labels)
+        if d.close_reason:
+            gh.close_issue(box, issue.number, d.close_reason)
+
+    # 6. data.json.
+    data = build_data(items, status, dimensions, settings, iso(now))
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    counts: dict[str, int] = {}
+    for p in data["prs"]:
+        counts[p["status"]] = counts.get(p["status"], 0) + 1
+    print(f"wrote {out}: {len(data['prs'])} PRs {counts}; "
+          f"{len(open_issues)} open requests; {len(gh.writes)} GitHub writes"
+          + (" (dry run)" if args.dry_run else ""))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

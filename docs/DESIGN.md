@@ -1,0 +1,340 @@
+# pr-review-mailbox Design
+
+Status: v0.4 (2027-01-01), implemented locally, not deployed yet.
+
+This document is the single source of truth for the design of this project. Every design change or new feature must update it in the same change (see `AGENTS.md`).
+
+## 1. Goals
+
+pr-review-mailbox is a public GitHub Pages site that shows the pull requests waiting for review by [@shen-shanshan](https://github.com/shen-shanshan) (the *reviewer*), and a "mailbox" through which anyone can ask the reviewer to review a PR.
+
+1. Show the review queue: how many PRs are waiting, for how long, and in which state.
+2. Let visitors request a review with one click (a GitHub issue form), with no manual work by the reviewer to collect the requests.
+3. Group PRs automatically by status, repository, model, feature and type; let visitors filter by these tags.
+4. Light / dark theme switch in the top-right corner.
+
+Non-goals (v1):
+
+- No backend server, no database, no third-party form service.
+- No history or trend charts (no data is persisted between runs; see §4).
+- The page UI is English only (READMEs are bilingual).
+- PRs that GitHub auto-requests from the reviewer via CODEOWNERS are **not** shown (about 275 in vllm; too noisy). Only explicit requests through this project and PRs the reviewer already reviewed are tracked.
+
+## 2. Scope of tracked PRs
+
+Allowed repositories (configurable in `config/settings.yaml`):
+
+- `vllm-project/vllm`
+- `Inferact/amd-kernels`
+
+A PR is *tracked* if it is in an allowed repository, is not authored by the reviewer, and at least one of these holds:
+
+| Source | How it is found |
+|---|---|
+| Visitor request | Linked from an open issue labeled `review-request` in this repository |
+| Already reviewed | GitHub search `is:pr reviewed-by:<reviewer> repo:<allowed repo>` |
+| Manual add | `add: true` entry in `config/overrides.yaml` |
+
+A tracked PR is removed from the page if it has `hide: true` in `config/overrides.yaml`.
+
+Open tracked PRs are shown in the queue. Tracked PRs merged or closed within the last `done_retention_days` (default 14) are shown in a collapsed "Recently done" section.
+
+## 3. Architecture
+
+```mermaid
+flowchart LR
+  V[Visitor] -->|"Request a review" button| F[Issue form<br/>review-request.yml]
+  F --> I[Issue in this repo<br/>label: review-request]
+  I -->|issues: opened/edited/reopened| W
+  C[cron hourly] --> W
+  P[push to master] --> W
+  D[workflow_dispatch] --> W
+  subgraph W[GitHub Actions: update.yml]
+    S1[sync.py<br/>collect + intake + lifecycle] --> S2[build data.json]
+    S2 --> S3[upload Pages artifact<br/>site/ + data.json]
+  end
+  GH[(GitHub API<br/>GraphQL + REST)] <--> S1
+  S3 --> PG[GitHub Pages<br/>index.html + app.js]
+  PG -->|fetch data.json| PG
+  V --> PG
+  R[Reviewer] -->|edit config/*.yaml| P
+```
+
+- Only one branch, `master`. It holds the code, the config and the manual overrides.
+- No data is committed. Each workflow run recomputes everything from the GitHub API and from state stored on the issues themselves (labels and hidden comment markers), then deploys the site as a Pages artifact (`actions/upload-pages-artifact` + `actions/deploy-pages`).
+- Any push to `master` triggers a run, so code and config changes go live within minutes. The reviewer never edits generated data by hand; manual adjustments go into `config/overrides.yaml`.
+- Public repositories only need the workflow's built-in `GITHUB_TOKEN` (`contents: read`, `issues: write`, `pages: write`, `id-token: write`). If the search API rejects `GITHUB_TOKEN` for cross-repo queries, fall back to an optional fine-grained PAT stored as secret `MAILBOX_TOKEN` (read-only public access). `scripts/sync.py` reads `MAILBOX_TOKEN`, then `GITHUB_TOKEN`, then the local `gh auth token`.
+- Each run also makes sure the labels `review-request`, `repo:vllm` and `repo:amd-kernels` exist.
+- Runs are serialized with a workflow `concurrency` group, so two runs never comment on the same issue at once.
+
+### 3.1 Repository layout
+
+```
+.github/
+  ISSUE_TEMPLATE/review-request.yml   # issue form
+  ISSUE_TEMPLATE/config.yml           # keeps blank issues enabled, adds a link to the page
+  workflows/update.yml                # sync + build + deploy
+  workflows/test.yml                  # unit tests on push / PR
+config/
+  settings.yaml                       # reviewer login, allowed repos, retention, etc.
+  categories.yaml                     # grouping rules (model / feature / type)
+  overrides.yaml                      # manual add / hide / note / groups
+scripts/
+  sync.py                             # entry point, called by the workflow
+  mailbox/
+    config.py                         # load config/*.yaml
+    refs.py                           # PR refs and issue-form body parsing
+    github.py                         # REST + GraphQL client (stdlib urllib), batched PR query
+    status.py                         # review status (§6)
+    classify.py                       # rule-based tags (§7)
+    intake.py                         # request issue decisions (§5), pure functions
+    build.py                          # tracked set -> data.json (§9.1)
+site/
+  index.html  app.js  styles.css      # static page, no build step
+tests/                                # unittest; helpers.py builds API-shaped objects
+requirements.txt                      # PyYAML
+docs/DESIGN.md
+AGENTS.md  README.md  README.zh-CN.md
+```
+
+Python 3.11+, standard library plus `PyYAML`. The frontend is plain HTML/CSS/JS with no framework and no build step.
+
+## 4. State without persistence
+
+All state is derived each run:
+
+| State | Stored in |
+|---|---|
+| Request queue | Open issues with label `review-request` and their bodies |
+| Request time | Issue `created_at` |
+| "Acknowledged PR X" | Bot comment on the issue containing `<!-- mailbox:ack:<owner>/<repo>#<n> -->` |
+| "Notified requester of review R" | Bot comment containing `<!-- mailbox:reviewed:<owner>/<repo>#<n>:<review_id> -->` |
+| "Reported PR X as duplicate" | `<!-- mailbox:dup:<owner>/<repo>#<n> -->` |
+| "Rejected line L" | `<!-- mailbox:reject:<sha1(L)[:12]> -->` |
+| "Closed as finished" | `<!-- mailbox:done:<issue> -->` |
+| Recently done | GitHub search of closed tracked PRs with `closed:>=<today - retention>` plus PRs of recently closed request issues |
+| Manual adjustments | `config/overrides.yaml` on `master` |
+
+Because acknowledgements and notifications are keyed by hidden markers, every run is idempotent: a failed or repeated run never posts a duplicate comment.
+
+Markers are trusted only in comments by a bot account or by an `OWNER` / `MEMBER` / `COLLABORATOR` of this repository, so a requester cannot suppress messages by pasting a marker into their own comment.
+
+## 5. Review request flow
+
+### 5.1 Issue form (`review-request.yml`)
+
+- Title prefix: `[Review request] `
+- Labels added automatically: `review-request`
+- Fields:
+  - `prs` (textarea, required): one PR per line, as a URL (`https://github.com/vllm-project/vllm/pull/12345`) or a short ref (`vllm-project/vllm#12345`).
+  - `notes` (textarea, optional): context, what to focus on.
+- Each field has a `description` with instructions and a `placeholder` showing a filled-in example, so the form itself is the template:
+
+```yaml
+prs:
+  placeholder: |
+    https://github.com/vllm-project/vllm/pull/12345
+    Inferact/amd-kernels#67
+notes:
+  placeholder: |
+    What the PR does in one sentence, what you would like me to focus on
+    (e.g. the ROCm path, the kernel numerics), and any deadline.
+```
+
+- A markdown block at the top of the form explains what happens next (auto reply with queue position, notification when reviewed, auto close when the PRs are merged or closed) and links to the page.
+
+The page's "Request a review" button links to `https://github.com/shen-shanshan/pr-review-mailbox/issues/new?template=review-request.yml`. A second link "Open requests" opens the issue list filtered by `label:review-request`.
+
+### 5.2 Intake (each run, for every open `review-request` issue)
+
+1. Parse all PR refs from the `Pull requests` section of the body (the issue body is untrusted text; it is read from the API inside Python, never interpolated into a shell command). An issue created without the form but labeled `review-request` is parsed as a whole. Repository names are matched case-insensitively and normalized to the configured spelling. Lines without any PR ref are rejected as unparseable.
+2. Validate each ref: allowed repository, PR exists, PR is open, PR author is not the reviewer.
+3. Each requested PR is *owned* by the earliest open request issue (by creation time) in which it is valid or already acknowledged. For each PR of this issue not yet acknowledged:
+   - if this issue owns it, it is acknowledged;
+   - otherwise it is a duplicate of the owning issue.
+4. Post one comment per run per issue (only if something new happened), listing:
+   - accepted PRs with their queue position ("#3 of 12 in the queue") and a link to the page,
+   - duplicates with a link to the earlier issue,
+   - rejected refs with the reason.
+5. Labels: add `repo:vllm` / `repo:amd-kernels` for the repos involved.
+6. Close the issue:
+   - as `not_planned` with label `invalid` if it owns no PR and none is a duplicate,
+   - as `duplicate` with label `duplicate` if it owns no PR and at least one is a duplicate.
+
+Editing the issue re-runs intake; only PRs not yet acknowledged produce new comments.
+
+### 5.3 Lifecycle (each run)
+
+- **Reviewed:** when the reviewer submits a review on a requested PR after the issue was created, comment on the issue mentioning the requester: "Reviewed vllm-project/vllm#12345 (changes requested)". One comment per review (keyed by review id).
+- **Finished:** when every PR of a request issue is merged or closed, comment a short summary and close the issue (reason `completed`).
+- **Withdrawn:** if the requester closes the issue, its PRs stop being tracked unless another source still tracks them.
+- All messages of one run for one issue (acknowledged, duplicate, rejected, reviewed, finished) are combined into a single comment.
+
+## 6. Review status model
+
+Computed per open tracked PR from the reviewer's reviews and the PR timeline:
+
+| Status | Rule |
+|---|---|
+| `Queued` | The reviewer has not reviewed the PR yet. |
+| `Needs re-review` | The reviewer was re-requested after their latest review; or the PR is not approved and the author pushed a commit after the latest review. |
+| `Waiting on author` | The reviewer's latest review is `COMMENTED` or `CHANGES_REQUESTED` and nothing new happened since. |
+| `Approved` | The reviewer's latest non-comment review is `APPROVED` and the reviewer was not re-requested since. Pushes after the approval do not change it (decided 2027-01-01, to keep rebases and small follow-ups from reopening approved PRs). |
+| `Done` | Merged or closed within `done_retention_days`; shown in "Recently done". |
+
+"Pushed after the review" is the latest of: the committer date of the last non-merge commit among the last 20 commits, and the time of a `HeadRefForcePushedEvent`. Merge commits (two or more parents, e.g. merging `main` into the PR branch) do not count, so keeping a branch up to date does not move a PR to `Needs re-review`. The committer date is used (not the author date) because a rebase updates it. `PENDING` (unsubmitted) reviews are ignored.
+
+Queue order (used for "#N in the queue" and for sorting inside a group): request time only, earliest first. Request time is the earliest request issue, or the manual add time (`added_at` in overrides, else the PR's creation time), or the reviewer's first review time for PRs found by search. There is no priority in v1.
+
+## 7. Classification
+
+Every PR gets tags in five dimensions. `Status` and `Repo` are computed; the other three come from rules in `config/categories.yaml`.
+
+Initial groups:
+
+| Dimension | Groups |
+|---|---|
+| Status | Queued, Needs re-review, Waiting on author, Approved (+ Recently done) |
+| Repo | vllm, amd-kernels |
+| Model | DeepSeek-V4.1-Flash, GLM-5.4, Kimi, MiniMax-M3.1, Qwen-VL family, MiniCPM, Other |
+| Feature | ViT CUDA Graph, Multimodal, ROCm, amd-kernels FlyDSL, MoE / EPLB, Attention, KV Cache / Offload, Frontend, Other |
+| Type | Bugfix, Perf, Feature, CI, Doc, Test, Refactor, Security, Other |
+
+Rule format (a PR joins every group whose rule matches; a dimension with no match gets `Other`):
+
+```yaml
+dimensions:
+  - id: model
+    name: Model
+    groups:
+      - id: dsv41-flash
+        name: DeepSeek-V4.1-Flash
+        match:
+          title_tags: ["DSv4.1", "DeepSeek-V4.1"]   # [Tag] in the title, case-insensitive
+          title_regex: ["DeepSeek-V4\\.1"]
+          labels: ["deepseek"]
+          paths: ["vllm/model_executor/models/deepseek_v4*"]  # fnmatch on changed files
+          repos: ["Inferact/amd-kernels"]            # the PR's repository
+        only_repos: []                               # optional: restrict the group to repos
+```
+
+All `match` keys are OR-ed; `only_repos` is AND-ed with them. A title tag such as `[CI/Build]` also yields its `/`-separated parts (`ci`, `build`). `config/overrides.yaml` can force groups for one PR. Changed-file paths are fetched in the same GraphQL query as the PR (first 100 files).
+
+GitHub labels that vllm's labeler bot applies from changed paths (e.g. `ci/build` for any Dockerfile change, `documentation` for any doc change) are not used for the Type dimension, because they say what files changed, not what the PR is.
+
+## 8. Manual overrides (`config/overrides.yaml`)
+
+```yaml
+prs:
+  - pr: vllm-project/vllm#78349
+    add: true                 # track even without a request or review
+    added_at: 2027-01-01      # optional, used as request time for queue order
+    note: "Blocks the DSv4.1 release"
+    groups:                   # replace the rule result for these dimensions
+      feature: [rocm]
+  - pr: vllm-project/vllm#77606
+    hide: true                # never show
+```
+
+## 9. Page
+
+Single page, English, static.
+
+```
++---------------------------------------------------------------------------+
+| PR Review Mailbox          [Request a review] [My requests]    [☀/☾]     |
+| Updated 12 min ago                                                         |
++---------------------------------------------------------------------------+
+| [Queued 12] [Needs re-review 3] [Waiting on author 8] [Approved 2] [Done 7d 5] |
+| vllm 21 · amd-kernels 4 · median wait 3d                                   |
++---------------------------------------------------------------------------+
+| Group by: (Status) Repo Model Feature Type     Search [____________]      |
+| Filters: [ROCm x] [DeepSeek-V4.1-Flash x]                    Clear        |
++---------------------------------------------------------------------------+
+| ▾ Queued (12)                                                              |
+|   vllm#78349  [ROCm][Perf][DSv4.1] Prefill indexer top-512 ...             |
+|       by alice · requested by bob (#4) · waiting 3d · ROCm DSv4.1 Perf      |
+|       note: Blocks the DSv4.1 release                                      |
+|   ...                                                                      |
+| ▸ Needs re-review (3)                                                      |
+| ▸ Waiting on author (8)                                                    |
+| ▸ Approved (2)                                                             |
+| ▸ Recently done (5)                                                        |
++---------------------------------------------------------------------------+
+```
+
+- Stat cards: one per status, plus a line with the open count, per-repo open counts and the median wait of `Queued` PRs. Clicking a card shows only that status; clicking it again clears the filter.
+- Group by: Status (default), Repo, Model, Feature, Type. Groups are `<details>` elements; all are open except "Recently done" in the Status view. Empty groups are hidden. A PR with several tags in the grouped dimension appears in each of those groups. Inside a group PRs are sorted by request time (Recently done: latest closed first); outside the Status view finished PRs sink to the bottom of each group.
+- Each row: `repo#number`, title, Draft badge, then "by <author> · requested by @<requester> (#<issue>) · <status-specific age>", clickable tags (status colored, `other` omitted), and a note line with the override note and the requesters' notes.
+- Tags on each row are clickable and add a filter; filters across dimensions are AND-ed, within one dimension OR-ed.
+- Search matches title, number, author and requester.
+- Group-by, filters and search are kept in the URL hash so a view can be shared.
+- Theme: follows `prefers-color-scheme` by default; the toggle stores the choice in `localStorage`. An inline script in `<head>` sets the theme before the first paint. Colors are CSS variables on `:root` and `[data-theme="dark"]` (GitHub-like palette, one color per status).
+- Security: all text from GitHub is inserted with `textContent` (never `innerHTML`); links are built only from validated `owner/repo/number`.
+
+### 9.1 `data.json` schema
+
+```json
+{
+  "generated_at": "2027-01-01T08:17:00Z",
+  "reviewer": "shen-shanshan",
+  "mailbox_repo": "shen-shanshan/pr-review-mailbox",
+  "request_label": "review-request",
+  "done_retention_days": 14,
+  "repos": ["vllm-project/vllm", "Inferact/amd-kernels"],
+  "dimensions": [
+    {"id": "status", "name": "Status", "groups": [{"id": "queued", "name": "Queued"}]},
+    {"id": "model", "name": "Model", "groups": [{"id": "dsv41-flash", "name": "DeepSeek-V4.1-Flash"}, {"id": "other", "name": "Other"}]}
+  ],
+  "prs": [
+    {
+      "repo": "vllm-project/vllm",
+      "number": 78349,
+      "title": "...",
+      "url": "https://github.com/vllm-project/vllm/pull/78349",
+      "author": "alice",
+      "draft": false,
+      "state": "open",
+      "created_at": "...",
+      "status": "queued",
+      "queue_position": 1,
+      "sources": ["request", "reviewed", "manual"],
+      "requests": [{"issue": 4, "requester": "bob", "created_at": "...", "notes": "..."}],
+      "requested_at": "...",
+      "last_review": {"state": "COMMENTED", "submitted_at": "..."},
+      "last_push_at": "...",
+      "closed_at": null,
+      "merged": false,
+      "note": "...",
+      "tags": {"status": ["queued"], "repo": ["vllm"], "model": ["dsv41-flash"], "feature": ["rocm"], "type": ["perf"]}
+    }
+  ]
+}
+```
+
+`dimensions` lists Status and Repo first, then the configured dimensions, each ending with an `other` group. `state` is `open`, `merged` or `closed`; `queue_position` is set only for `queued` PRs. Request `notes` are whitespace-collapsed and cut to 200 characters when `data.json` is built. `site/data.json` is generated and git-ignored.
+
+## 10. Testing
+
+- `tests/` uses `unittest` (`python -m unittest discover -s tests`) with API-shaped objects built by `tests/helpers.py`: PR-ref parsing, validation, status rules, classification, queue order, intake decisions (ack / duplicate / invalid / close), marker idempotency and forged-marker rejection. `.github/workflows/test.yml` runs them on every push and PR.
+- `scripts/sync.py --dry-run` prints the comments and label changes it would make and writes `site/data.json`, without writing to GitHub.
+- Local preview: `python -m http.server -d site` after a dry run. Screenshots in light and dark themes were checked with headless Chromium (Playwright) during development.
+
+## 11. Rollout
+
+1. Implement and test locally with `--dry-run` against the real API.
+2. Make the repository public, enable Pages with source "GitHub Actions", create labels `review-request`, `repo:vllm`, `repo:amd-kernels`.
+3. Push; first run deploys the page; open one test request issue end to end.
+
+## 12. Open questions / future
+
+- Trend charts would need persisted snapshots (e.g. a `data` branch); deferred.
+- Whether to also show CODEOWNERS-requested PRs as an optional, collapsed section.
+- Review priority (P0 / P1 in overrides, badge on the page, priority-first queue order); deferred by the reviewer on 2027-01-01.
+
+## Changelog
+
+- 2027-01-01 v0.1: initial design.
+- 2027-01-01 v0.2: no review priority in v1 (queue order = request time); issue form fields carry placeholders and an intro block as the request template.
+- 2027-01-01 v0.3: first implementation. Merge commits do not count as pushes; path-based labels (`ci/build`) not used for Type; model group Kimi-K2 renamed Kimi; manual add without `added_at` uses the PR creation time; dup / reject / done markers and trusted-comment rule; groups open by default except Recently done; `data.json` fields finalized.
+- 2027-01-01 v0.4: an approval stands through later pushes; only a re-request moves an approved PR to Needs re-review.

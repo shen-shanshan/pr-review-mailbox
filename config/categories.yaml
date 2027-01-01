@@ -1,0 +1,122 @@
+# Grouping rules. See docs/DESIGN.md §7.
+#
+# A PR joins every group whose rule matches; a dimension without any match
+# puts the PR into `other`. All match keys are OR-ed:
+#   title_tags:  "[Tag]" tokens in the title, case-insensitive exact match
+#   title_regex: Python regexes searched in the title, case-insensitive
+#   labels:      GitHub labels of the PR, case-insensitive
+#   paths:       fnmatch patterns of changed files (first 100 files)
+#   repos:       the PR's repository (owner/name)
+# `only_repos` restricts a group to some repositories (AND-ed with match).
+
+dimensions:
+  - id: model
+    name: Model
+    groups:
+      - id: dsv41-flash
+        name: DeepSeek-V4.1-Flash
+        match:
+          title_tags: ["DSv4.1", "DSv4.1-Flash", "DeepSeek-V4.1", "DeepSeek-V4.1-Flash"]
+          title_regex: ["DeepSeek[- ]?V4\\.1", "DSv4\\.1"]
+      - id: glm-54
+        name: GLM-5.4
+        match:
+          title_regex: ["GLM-?5\\.4"]
+      - id: kimi
+        name: Kimi
+        match:
+          title_regex: ["Kimi"]
+      - id: minimax-m31
+        name: MiniMax-M3.1
+        match:
+          title_regex: ["MiniMax"]
+      - id: qwen-vl
+        name: Qwen-VL family
+        match:
+          title_regex: ["Qwen[\\d.]*-?(VL|Omni|ASR|Audio)"]
+      - id: minicpm
+        name: MiniCPM
+        match:
+          title_regex: ["MiniCPM"]
+
+  - id: feature
+    name: Feature
+    groups:
+      - id: vit-cuda-graph
+        name: ViT CUDA Graph
+        match:
+          title_regex:
+            - "\\[MM\\]\\[CG\\]"
+            - "(ViT|vision|encoder).*CUDA ?graph"
+            - "CUDA ?graph.*(ViT|vision|encoder)"
+      - id: multimodal
+        name: Multimodal
+        match:
+          title_tags: ["Multimodal", "MM", "VLM", "Multi-modal"]
+          paths: ["vllm/multimodal/*"]
+      - id: rocm
+        name: ROCm
+        match:
+          title_tags: ["ROCm", "AMD", "RDNA", "RDNA4", "gfx942", "gfx950"]
+          labels: ["rocm"]
+      - id: amd-kernels
+        name: amd-kernels FlyDSL
+        match:
+          repos: ["Inferact/amd-kernels"]
+          title_regex: ["amd[_-]kernels"]
+      - id: moe-eplb
+        name: MoE / EPLB
+        match:
+          title_tags: ["MoE", "EPLB"]
+          title_regex: ["\\bEPLB\\b"]
+      - id: attention
+        name: Attention
+        match:
+          title_tags: ["Attention", "Attn"]
+      - id: kv-cache
+        name: KV Cache / Offload
+        match:
+          title_tags: ["KV Offload", "KV Cache", "KV", "KVCache"]
+      - id: frontend
+        name: Frontend
+        match:
+          title_tags: ["Frontend", "Entrypoint", "Renderer"]
+          labels: ["frontend"]
+
+  - id: type
+    name: Type
+    groups:
+      - id: bugfix
+        name: Bugfix
+        match:
+          title_tags: ["Bugfix", "Bug", "Fix", "BugFix"]
+          title_regex: ["^fix\\b"]
+      - id: perf
+        name: Perf
+        match:
+          title_tags: ["Perf", "Performance"]
+          labels: ["performance"]
+      - id: feature
+        name: Feature
+        match:
+          title_tags: ["Feature", "Feat", "Model", "New Model"]
+      - id: ci
+        name: CI
+        match:
+          title_tags: ["CI", "CI/Build", "Build"]
+      - id: doc
+        name: Doc
+        match:
+          title_tags: ["Doc", "Docs", "Documentation"]
+      - id: test
+        name: Test
+        match:
+          title_tags: ["Test", "Tests", "Testing"]
+      - id: refactor
+        name: Refactor
+        match:
+          title_tags: ["Refactor", "Chore", "Cleanup", "Misc"]
+      - id: security
+        name: Security
+        match:
+          title_tags: ["Security"]

@@ -1,1 +1,95 @@
 # pr-review-mailbox
+
+English | [简体中文](README.zh-CN.md)
+
+A public review queue and mailbox for [@shen-shanshan](https://github.com/shen-shanshan): a GitHub Pages site that shows which pull requests in [vllm-project/vllm](https://github.com/vllm-project/vllm) and [Inferact/amd-kernels](https://github.com/Inferact/amd-kernels) are waiting for review, and a one-click way to ask for a review.
+
+**Page:** https://shen-shanshan.github.io/pr-review-mailbox/
+
+## Request a review
+
+1. Click **Request a review** on the page (or [open the form directly](https://github.com/shen-shanshan/pr-review-mailbox/issues/new?template=review-request.yml)).
+2. List the PRs, one per line, as links or `owner/repo#number`, and optionally add notes.
+3. Submit. Within a few minutes a bot replies with each PR's position in the queue, and the PRs appear on the page.
+4. You are mentioned in the issue whenever a review is submitted on one of the PRs.
+5. The issue closes by itself once all its PRs are merged or closed.
+
+Only open PRs in the two repositories above are accepted. A PR that is already in the queue is linked to its earlier request, and an issue with nothing to queue is closed with the reason.
+
+## What the page shows
+
+The page lists PRs requested through this mailbox and PRs that were already reviewed. PRs that GitHub requests automatically through CODEOWNERS are not listed.
+
+| Status | Meaning |
+|---|---|
+| Queued | Not reviewed yet, in request order |
+| Needs re-review | The author asked for review again, or (if not approved) pushed new commits after the review; merging `main` does not count |
+| Waiting on author | Reviewed; waiting for the author to respond |
+| Approved | Approved; stays approved after new commits unless review is requested again |
+| Recently done | Merged or closed in the last 14 days |
+
+- Stat cards at the top count each status; click one to show only that status.
+- **Group by** Status, Repo, Model, Feature or Type. PRs are tagged automatically from their title tags, labels and changed files.
+- Click any tag to filter by it; use the search box for title, number, author or requester. The current view is kept in the URL, so it can be shared.
+- Switch between light and dark themes with the button in the top-right corner.
+
+## How it works
+
+A GitHub Actions workflow ([`update.yml`](.github/workflows/update.yml)) runs every hour, on every new or edited request issue, and on every push to `master`. It:
+
+1. reads open request issues and searches PRs already reviewed,
+2. fetches the PRs, works out their status and tags,
+3. replies to, labels and closes request issues as needed,
+4. writes `data.json` and deploys the static page to GitHub Pages.
+
+No data is committed: everything is recomputed on each run, and the state of request issues is kept in hidden markers in the bot's comments. See [docs/DESIGN.md](docs/DESIGN.md) for the full design.
+
+## Configuration (for the owner)
+
+All configuration is in `config/` on `master`; a push goes live within minutes.
+
+| File | Purpose |
+|---|---|
+| [`config/settings.yaml`](config/settings.yaml) | Reviewer login, allowed repositories, retention of "Recently done" |
+| [`config/categories.yaml`](config/categories.yaml) | Rules for the Model, Feature and Type groups (title tags, title regex, labels, changed-file paths, repositories) |
+| [`config/overrides.yaml`](config/overrides.yaml) | Manual adjustments for single PRs: `add` (track without a request), `hide`, `note`, `groups` |
+
+Example `config/overrides.yaml`:
+
+```yaml
+prs:
+  - pr: vllm-project/vllm#12345
+    add: true
+    note: "Blocks the next release"
+    groups:
+      feature: [rocm]
+  - pr: vllm-project/vllm#23456
+    hide: true
+```
+
+## Local development
+
+```bash
+pip install -r requirements.txt
+python -m unittest discover -s tests              # unit tests
+python scripts/sync.py --dry-run                  # real data, no writes to GitHub
+python -m http.server -d site 8000                # preview at http://localhost:8000
+```
+
+`sync.py` uses `MAILBOX_TOKEN`, `GITHUB_TOKEN`, or your `gh` login, in that order. With `--dry-run` it only prints the comments, labels and closes it would make.
+
+## Deployment
+
+1. Make the repository public.
+2. Settings → Pages → Source: **GitHub Actions**.
+3. Push to `master` (or run the workflow by hand); the first run creates the labels and deploys the page.
+
+The workflow uses the built-in `GITHUB_TOKEN`. Only if it reports a permission error on search, create a fine-grained token with public read-only access and save it as the repository secret `MAILBOX_TOKEN`.
+
+## Contributing
+
+Read [AGENTS.md](AGENTS.md) first. Every design change or new feature must update [docs/DESIGN.md](docs/DESIGN.md) and both READMEs (this file and [README.zh-CN.md](README.zh-CN.md)).
+
+## License
+
+[GPL-3.0](LICENSE)

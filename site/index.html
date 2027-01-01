@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PR Review Mailbox</title>
+  <meta name="description" content="Pull requests waiting for review, and a mailbox to request one.">
+  <script>
+    // Set the theme before the first paint to avoid a flash.
+    (function () {
+      var saved = null;
+      try { saved = localStorage.getItem("theme"); } catch (e) {}
+      var dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+      document.documentElement.dataset.theme = dark ? "dark" : "light";
+    })();
+  </script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">✉</span>
+        <div>
+          <h1>PR Review Mailbox</h1>
+          <p class="subtitle">Review queue of <a id="reviewer-link" href="#"></a></p>
+        </div>
+      </div>
+      <nav class="actions">
+        <a id="request-btn" class="btn btn-primary" href="#">Request a review</a>
+        <a id="requests-link" class="btn" href="#">Open requests</a>
+        <button id="theme-toggle" class="icon-btn" type="button" aria-label="Toggle dark mode" title="Toggle dark mode">
+          <span class="icon-sun" aria-hidden="true">☀</span><span class="icon-moon" aria-hidden="true">☾</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <p id="updated" class="muted"></p>
+
+    <section id="stats" class="stats" aria-label="Queue summary"></section>
+    <p id="substats" class="muted substats"></p>
+
+    <section class="controls" aria-label="View controls">
+      <div class="groupby" role="radiogroup" aria-label="Group by">
+        <span class="label">Group by</span>
+        <div id="groupby" class="segmented"></div>
+      </div>
+      <input id="search" type="search" placeholder="Search title, number, author, requester" aria-label="Search">
+    </section>
+    <section id="filters" class="filters" aria-label="Active filters" hidden></section>
+
+    <section id="groups" aria-live="polite"></section>
+    <p id="empty" class="empty" hidden>No pull requests match this view.</p>
+    <p id="error" class="empty" hidden></p>
+  </main>
+
+  <footer class="wrap footer muted">
+    Updated hourly by GitHub Actions ·
+    <a id="source-link" href="#">Source</a> ·
+    Only PRs requested here or already reviewed are listed.
+  </footer>
+
+  <template id="row-template">
+    <li class="pr">
+      <div class="pr-main">
+        <a class="pr-ref" target="_blank" rel="noopener"></a>
+        <a class="pr-title" target="_blank" rel="noopener"></a>
+        <span class="badge badge-draft" hidden>Draft</span>
+      </div>
+      <div class="pr-meta"></div>
+      <div class="pr-tags"></div>
+      <p class="pr-note" hidden></p>
+    </li>
+  </template>
+
+  <script src="app.js"></script>
+</body>
+</html>

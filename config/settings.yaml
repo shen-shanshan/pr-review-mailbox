@@ -1,0 +1,22 @@
+# Global settings of pr-review-mailbox. See docs/DESIGN.md.
+
+# GitHub login whose review queue is shown.
+reviewer: shen-shanshan
+
+# This repository (where request issues live and Pages is served).
+mailbox_repo: shen-shanshan/pr-review-mailbox
+site_url: https://shen-shanshan.github.io/pr-review-mailbox/
+
+# Only PRs in these repositories are tracked. `short` is the display name
+# and the suffix of the `repo:<short>` issue label.
+repos:
+  - name: vllm-project/vllm
+    short: vllm
+  - name: Inferact/amd-kernels
+    short: amd-kernels
+
+# Merged / closed PRs stay in "Recently done" for this many days.
+done_retention_days: 14
+
+# Label that marks review request issues (added by the issue form).
+request_label: review-request
