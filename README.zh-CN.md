@@ -27,9 +27,10 @@
 | Needs Re-Review（黄色） | 作者再次请求 review；或者未 approve 时，作者在 review 之后推了新 commit（merge `main` 不算） |
 | Approved（绿色） | 已 approve；之后即使有新 commit 也保持 Approved，除非作者再次请求 review |
 | Waiting on CI Maintainers（蓝色） | 已 approve，但 PR 改了 CI 相关文件（vllm ruleset 中列出的 `.buildkite`、`docker`、`requirements` 等），还需要 `vllm-ci-maintainers` 成员 approve 才能合入 |
-| Merged（紫色） | 最近 14 天内合入（未合入就关闭的 PR 不显示） |
+| Merged（紫色） | vllm 和 amd-kernels 中所有 review 过（提交过任意 review）且已合入的 PR，不限时间 |
 
 - 顶部统计卡片显示各状态的数量，点击某张卡片只看该状态。
+- 已合入的 PR 只在 Status 视图中列出（每次显示 50 个，底部 **Show more** 按钮继续展开）；其它分组方式只显示 open 的 PR，除非选中了 Merged 卡片。
 - **Group by** 可按 Status、Repo、Model、Feature、Type 分组。PR 会根据标题 tag、label 和改动文件自动打标签。
 - 点击任意标签即可按它筛选；搜索框支持标题、编号、作者和请求者。当前视图保存在 URL 中，可以直接分享。
 - 右上角按钮切换 light / dark 主题。
@@ -52,7 +53,7 @@ GitHub Actions workflow（[`update.yml`](.github/workflows/update.yml)）每小�
 
 | 文件 | 作用 |
 |---|---|
-| [`config/settings.yaml`](config/settings.yaml) | reviewer 账号、允许的仓库、"Merged" 的保留天数、ruleset 要求的团队（`required_teams`；`vllm-ci-maintainers` 成员名单需手动保持最新） |
+| [`config/settings.yaml`](config/settings.yaml) | reviewer 账号、允许的仓库、ruleset 要求的团队（`required_teams`；`vllm-ci-maintainers` 成员名单需手动保持最新） |
 | [`config/categories.yaml`](config/categories.yaml) | Model、Feature、Type 分组规则（标题 tag、标题正则、label、改动文件路径、仓库） |
 | [`config/overrides.yaml`](config/overrides.yaml) | 对单个 PR 的手动调整：`add`（不经请求直接加入）、`hide`、`note`、`groups` |
 

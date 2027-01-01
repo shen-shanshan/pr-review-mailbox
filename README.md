@@ -27,9 +27,10 @@ The page lists PRs requested through this mailbox and PRs that were already revi
 | Needs Re-Review (yellow) | The author asked for review again, or (if not approved) pushed new commits after the review; merging `main` does not count |
 | Approved (green) | Approved; stays approved after new commits unless review is requested again |
 | Waiting on CI Maintainers (blue) | Approved, but the PR changes CI files (`.buildkite`, `docker`, `requirements`, ... as listed in vllm's ruleset) and still needs an approval from `vllm-ci-maintainers` before it can be merged |
-| Merged (purple) | Merged in the last 14 days (PRs closed without merge are not shown) |
+| Merged (purple) | Every merged PR in vllm and amd-kernels that was reviewed (any submitted review), all time |
 
 - Stat cards at the top count each status; click one to show only that status.
+- Merged PRs are listed in the Status view (50 at a time, with a **Show more** button). Other groupings show open PRs only, unless the Merged card is selected.
 - **Group by** Status, Repo, Model, Feature or Type. PRs are tagged automatically from their title tags, labels and changed files.
 - Click any tag to filter by it; use the search box for title, number, author or requester. The current view is kept in the URL, so it can be shared.
 - Switch between light and dark themes with the button in the top-right corner.
@@ -52,7 +53,7 @@ All configuration is in `config/` on `master`; a push goes live within minutes.
 
 | File | Purpose |
 |---|---|
-| [`config/settings.yaml`](config/settings.yaml) | Reviewer login, allowed repositories, retention of "Merged", teams required by rulesets (`required_teams`; keep the `vllm-ci-maintainers` member list up to date) |
+| [`config/settings.yaml`](config/settings.yaml) | Reviewer login, allowed repositories, teams required by rulesets (`required_teams`; keep the `vllm-ci-maintainers` member list up to date) |
 | [`config/categories.yaml`](config/categories.yaml) | Rules for the Model, Feature and Type groups (title tags, title regex, labels, changed-file paths, repositories) |
 | [`config/overrides.yaml`](config/overrides.yaml) | Manual adjustments for single PRs: `add` (track without a request), `hide`, `note`, `groups` |
 

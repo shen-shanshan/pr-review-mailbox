@@ -120,6 +120,9 @@ class GitHub:
 
     # ---- reads -----------------------------------------------------------
 
+    def search_count(self, query: str) -> int:
+        return self.get("/search/issues", q=query, per_page=1)["total_count"]
+
     def search_prs(self, query: str) -> list[PRRef]:
         """All PRs matching a search query (up to the API limit of 1000)."""
         refs: list[PRRef] = []
@@ -165,11 +168,13 @@ class GitHub:
             for i, ref in enumerate(chunk):
                 repo_data = data.get(f"r{i}")
                 result[ref] = (repo_data or {}).get("pullRequest")
-        # GraphQL returns at most 100 files; complete the list for larger PRs
-        # (REST lists up to 3000), so path rules see every changed file.
+        # GraphQL returns at most 100 files; complete the list for larger open
+        # PRs (REST lists up to 3000), so path rules see every changed file.
+        # Merged PRs keep the first 100 (only used for grouping).
         for ref, pr in result.items():
             files = (pr or {}).get("files") or {}
-            if files.get("totalCount", 0) > len(files.get("nodes") or []):
+            if (pr or {}).get("state") == "OPEN" and \
+                    files.get("totalCount", 0) > len(files.get("nodes") or []):
                 rest = self.get_all(f"/repos/{ref.repo}/pulls/{ref.number}/files")
                 files["nodes"] = [{"path": f["filename"]} for f in rest]
         return result

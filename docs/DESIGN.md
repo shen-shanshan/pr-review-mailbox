@@ -1,6 +1,6 @@
 # pr-review-mailbox Design
 
-Status: v0.11 (2027-01-01), deployed.
+Status: v0.12 (2027-01-01), deployed.
 
 This document is the single source of truth for the design of this project. Every design change or new feature must update it in the same change (see `AGENTS.md`).
 
@@ -37,7 +37,7 @@ A PR is *tracked* if it is in an allowed repository, is not authored by the revi
 
 A tracked PR is removed from the page if it has `hide: true` in `config/overrides.yaml`.
 
-Open tracked PRs are shown in the queue. Tracked PRs merged within the last `done_retention_days` (default 14) are shown in a collapsed "Merged" section; PRs closed without merge are dropped.
+Open tracked PRs are shown in the queue. Every merged PR in the allowed repositories that the reviewer has reviewed (any submitted review: approve, changes requested or comment), over all time, is shown in a collapsed "Merged" section. Merged PRs the reviewer never reviewed, and PRs closed without merge, are not shown.
 
 ## 3. Architecture
 
@@ -77,7 +77,7 @@ flowchart LR
   workflows/update.yml                # sync + build + deploy
   workflows/test.yml                  # unit tests on push / PR
 config/
-  settings.yaml                       # reviewer login, allowed repos, retention, etc.
+  settings.yaml                       # reviewer login, allowed repos, required teams, etc.
   categories.yaml                     # grouping rules (model / feature / type)
   overrides.yaml                      # manual add / hide / note / groups
 scripts/
@@ -115,7 +115,7 @@ All state is derived each run:
 | "Reported PR X as duplicate" | `<!-- mailbox:dup:<owner>/<repo>#<n> -->` |
 | "Rejected line L" | `<!-- mailbox:reject:<sha1(L)[:12]> -->` |
 | "Closed as finished" | `<!-- mailbox:done:<issue> -->` |
-| Merged | GitHub search `is:merged merged:>=<today - retention>` of reviewed PRs, plus merged PRs of request issues completed within the retention |
+| Merged | GitHub search `is:pr is:merged reviewed-by:<reviewer> -author:<reviewer>` in the allowed repos (no date limit); completed request issues only add their requesters to these PRs |
 | Manual adjustments | `config/overrides.yaml` on `master` |
 
 Because acknowledgements and notifications are keyed by hidden markers, every run is idempotent: a failed or repeated run never posts a duplicate comment.
@@ -184,11 +184,13 @@ Computed per tracked PR from the reviewer's reviews and the PR timeline. The tab
 | Needs Re-Review (`needs_rereview`) | yellow | The reviewer was re-requested after their latest review; or the PR is not approved and the author pushed a commit after the latest review. |
 | Approved (`approved`) | green | The reviewer's latest non-comment review is `APPROVED` and the reviewer was not re-requested since. Pushes after the approval do not change it (decided 2027-01-01, to keep rebases and small follow-ups from reopening approved PRs). |
 | Waiting on CI Maintainers (`waiting_on_ci`) | blue | Would be Approved, but the PR changes a file that a repository ruleset reserves for a team (vllm: `vllm-ci-maintainers` for `.buildkite/**`, `.github/workflows/**`, `docker/**`, `requirements/**`, ...) and no team member's latest review is `APPROVED`, so it cannot be merged yet. |
-| Merged (`merged`) | purple | Merged within `done_retention_days` (default 14). PRs closed without merge (`closed`) are not shown. |
+| Merged (`merged`) | purple | Merged, and the reviewer submitted at least one review on it (all time). `reviewed-by:` search also returns PRs where the reviewer only has an unsubmitted `PENDING` review draft; those are dropped. PRs closed without merge (`closed`) are not shown. |
 
 Colors are GitHub's palette (light / dark): gray `#6e7781` / `#8b949e`, red `#cf222e` / `#f85149`, yellow `#bf8700` / `#d29922`, green `#1a7f37` / `#3fb950`, blue `#0969da` / `#4493f8`, purple `#8250df` / `#ab7df8`.
 
 "Pushed after the review" is the latest of: the committer date of the last non-merge commit among the last 20 commits, and the time of a `HeadRefForcePushedEvent`. Merge commits (two or more parents, e.g. merging `main` into the PR branch) do not count, so keeping a branch up to date does not move a PR to Needs Re-Review. The committer date is used (not the author date) because a rebase updates it. `PENDING` (unsubmitted) reviews are ignored.
+
+The search API returns at most 1000 results per query; when the merged search has more, `sync.py` splits it by merge year (`merged:YYYY-01-01..YYYY-12-31`, from 2023). About 250 merged PRs on 2027-01-01, so one sync run takes about a minute and `data.json` is about 250 KB. Merged PRs keep only their first 100 changed files (used for grouping); the REST fallback for larger file lists runs for open PRs only.
 
 Team approvals (`scripts/mailbox/required.py`, configured as `required_teams` in `config/settings.yaml`):
 
@@ -258,7 +260,7 @@ Single page, English, static.
 | (avatar) PR Review Mailbox                [Request a review]    [☀/☾]     |
 | Updated 12 min ago                                                         |
 +---------------------------------------------------------------------------+
-| [Queued 12][Waiting on Author 8][Needs Re-Review 3][Approved 2][Waiting on CI Maintainers 1][Merged 5] |
+| [Queued 12][Waiting on Author 8][Needs Re-Review 3][Approved 2][Waiting on CI Maintainers 1][Merged 246] |
 | vllm 21 · amd-kernels 4 · median wait 3d                                   |
 +---------------------------------------------------------------------------+
 | Group by: (Status) Repo Model Feature Type     Search [____________]      |
@@ -273,12 +275,13 @@ Single page, English, static.
 | ▾ Needs Re-Review (3)                                                      |
 | ▾ Approved (2)                                                             |
 | ▾ Waiting on CI Maintainers (1)                                            |
-| ▸ Merged (5)                                                               |
+| ▸ Merged (246)             (first 50 rows, then [Show 50 more (196 left)]) |
 +---------------------------------------------------------------------------+
 ```
 
 - Stat cards: one per status, plus a line with the open count, per-repo open counts and the median wait of `Queued` PRs. Clicking a card shows only that status; clicking it again clears the filter.
-- Group by: Status (default), Repo, Model, Feature, Type. Groups are `<details>` elements; all are open except "Merged" in the Status view. Empty groups are hidden. A PR with several tags in the grouped dimension appears in each of those groups. Inside a group PRs are sorted by request time (Merged: latest merged first); outside the Status view finished PRs sink to the bottom of each group.
+- Group by: Status (default), Repo, Model, Feature, Type. Groups are `<details>` elements; all are open except "Merged" in the Status view. Empty groups are hidden. A PR with several tags in the grouped dimension appears in each of those groups. Inside a group open PRs are sorted by request time, merged PRs by merge time (latest first) after the open ones.
+- Merged PRs appear in the Status view only, unless the Merged status is selected as a filter (e.g. click the Merged card, then group by Model to see merged PRs per model). In any group at most 50 merged rows are shown first; a "Show 50 more (N left)" row appends the next 50 in place, so the open `<details>` is not re-rendered.
 - Each row: `repo#number`, title, Draft badge, then "by <author> · requested by @<requester> (#<issue>) · <status-specific age>", clickable tags (status colored, `other` omitted), and a note line with the override note and the requesters' notes.
 - Tags on each row are clickable and add a filter; filters across dimensions are AND-ed, within one dimension OR-ed.
 - Search matches title, number, author and requester.
@@ -295,7 +298,6 @@ Single page, English, static.
   "generated_at": "2027-01-01T08:17:00Z",
   "reviewer": "shen-shanshan",
   "mailbox_repo": "shen-shanshan/pr-review-mailbox",
-  "done_retention_days": 14,
   "repos": ["vllm-project/vllm", "Inferact/amd-kernels"],
   "dimensions": [
     {"id": "status", "name": "Status", "groups": [{"id": "queued", "name": "Queued"}]},
@@ -361,3 +363,4 @@ Single page, English, static.
 - 2027-01-01 v0.9: new status Waiting on CI maintainers (approved by the reviewer, but a ruleset still requires vllm-ci-maintainers for the changed files); full file list for PRs with more than 100 files; stat cards top-aligned.
 - 2027-01-01 v0.10: statuses renamed to title case and reordered (Queued, Waiting on Author, Needs Re-Review, Approved, Waiting on CI Maintainers, Merged) with new colors (gray, red, yellow, green, blue, purple); Recently done renamed Merged and now lists merged PRs only (status id `done` -> `merged`).
 - 2027-01-01 v0.11: deploy adds `?v=<commit>` to styles.css / app.js links so cached old assets are never mixed with a newer page.
+- 2027-01-01 v0.12: Merged lists every merged PR the reviewer reviewed, over all time (`done_retention_days` removed); merged search split by year above 1000 results; merged PRs shown only in the Status view or with the Merged filter; Merged groups paginated 50 rows at a time.

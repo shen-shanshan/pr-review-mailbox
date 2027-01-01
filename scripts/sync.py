@@ -23,6 +23,20 @@ from mailbox.github import GitHub  # noqa: E402
 from mailbox.intake import RequestIssue, decide, owned_refs  # noqa: E402
 from mailbox.refs import PRRef  # noqa: E402
 from mailbox.required import load_required_teams  # noqa: E402
+from mailbox.status import reviews  # noqa: E402
+
+FIRST_YEAR = 2023  # vllm-project/vllm was created in 2023
+
+def search_merged(gh: GitHub, query: str, this_year: int) -> list[PRRef]:
+    """All results of a merged-PR search. The search API returns at most
+    1000 results, so larger result sets are split by merge year."""
+    if gh.search_count(query) <= 1000:
+        return gh.search_prs(query)
+    refs: list[PRRef] = []
+    for year in range(FIRST_YEAR, this_year + 1):
+        refs += gh.search_prs(f"{query} merged:{year}-01-01..{year}-12-31")
+    return refs
+
 
 def iso(t: dt.datetime) -> str:
     return t.strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -45,13 +59,13 @@ def main() -> int:
               "See README, Deployment.")
     box = settings.mailbox_repo
     now = dt.datetime.now(dt.timezone.utc)
-    cutoff = iso(now - dt.timedelta(days=settings.done_retention_days))
 
     gh.ensure_label(box, settings.request_label, "0e8a16", "A request to review pull requests")
     for repo in settings.repo_names.values():
         gh.ensure_label(box, f"repo:{settings.short(repo)}", "1d76db", f"Requests for {repo}")
 
-    # 1. Request issues: open ones, and ones completed within the retention.
+    # 1. Request issues: open ones, and completed ones (their requesters are
+    #    still shown on merged PRs).
     def load_issues(state: str, since: str | None = None) -> list[RequestIssue]:
         out = []
         for raw in gh.issues(box, settings.request_label, state, since):
@@ -60,19 +74,18 @@ def main() -> int:
         return out
 
     open_issues = load_issues("open")
-    done_issues = [i for i in load_issues("closed", cutoff)
-                   if i.state_reason == "completed" and (i.closed_at or "") >= cutoff]
+    done_issues = [i for i in load_issues("closed") if i.state_reason == "completed"]
 
-    # 2. PRs the reviewer reviewed (open, and closed within the retention).
+    # 2. PRs the reviewer reviewed: open ones, and every merged one.
     repo_q = " ".join(f"repo:{r}" for r in settings.repo_names.values())
     base_q = f"is:pr reviewed-by:{settings.reviewer} -author:{settings.reviewer} {repo_q}"
     reviewed_open = gh.search_prs(f"{base_q} is:open")
-    reviewed_closed = gh.search_prs(f"{base_q} is:merged merged:>={cutoff[:10]}")
+    reviewed_merged = search_merged(gh, f"{base_q} is:merged", now.year)
 
     # 3. Fetch every PR that may be tracked.
     wanted = [r for i in open_issues + done_issues for r in i.refs
               if settings.canonical_repo(r.repo)]
-    wanted += reviewed_open + reviewed_closed
+    wanted += reviewed_open + reviewed_merged
     wanted += [ref for ref, o in overrides.items() if o.add]
     prs = gh.fetch_prs(wanted, settings.reviewer)
 
@@ -97,7 +110,7 @@ def main() -> int:
         for ref in issue.refs:
             if issue.acked(ref) and (t := track(ref, "request")):
                 t.requests.append(issue)
-    for ref in reviewed_open + reviewed_closed:
+    for ref in reviewed_open + reviewed_merged:
         track(ref, "reviewed")
     for ref, o in overrides.items():
         if o.add:
@@ -107,8 +120,8 @@ def main() -> int:
         if t.override and t.override.hide:
             return False
         if t.pr["state"] != "OPEN":
-            # Only merged PRs are listed once finished (status Merged).
-            return bool(t.pr.get("merged")) and (t.pr.get("closedAt") or "") >= cutoff
+            # Finished PRs are listed only if merged and reviewed (Merged).
+            return bool(t.pr.get("merged")) and bool(reviews(t.pr))
         return True
 
     items = [t for t in tracked.values() if visible(t)]

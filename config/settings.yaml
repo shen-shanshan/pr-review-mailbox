@@ -15,9 +15,6 @@ repos:
   - name: Inferact/amd-kernels
     short: amd-kernels
 
-# Merged / closed PRs stay in "Recently done" for this many days.
-done_retention_days: 14
-
 # Label that marks review request issues (added by the issue form).
 request_label: review-request
 

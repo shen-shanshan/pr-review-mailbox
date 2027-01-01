@@ -21,7 +21,6 @@ class Settings:
     site_url: str
     repos: dict[str, str]  # lower-case "owner/name" -> short name
     repo_names: dict[str, str]  # lower-case "owner/name" -> canonical name
-    done_retention_days: int
     request_label: str
     required_teams: list[dict] = field(default_factory=list)
 
@@ -57,7 +56,6 @@ def load_settings(config_dir: Path = CONFIG_DIR) -> Settings:
         site_url=raw["site_url"],
         repos=repos,
         repo_names=names,
-        done_retention_days=int(raw.get("done_retention_days", 14)),
         request_label=raw.get("request_label", "review-request"),
         required_teams=raw.get("required_teams") or [],
     )

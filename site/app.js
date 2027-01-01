@@ -5,6 +5,7 @@
 // the URL hash. All GitHub text is inserted with textContent.
 
 const DEFAULT_GROUP = "status";
+const MERGED_PAGE = 50; // merged rows shown per group, then "Show more"
 const DAY = 86400000;
 
 const state = { data: null, groupBy: DEFAULT_GROUP, filters: new Map(), q: "" };
@@ -122,7 +123,7 @@ function renderStats() {
   box.replaceChildren();
   for (const g of dim("status").groups) {
     const n = prs.filter((p) => p.status === g.id).length;
-    const label = g.id === "merged" ? `${g.name} (${state.data.done_retention_days} d)` : g.name;
+    const label = g.name;
     box.append(el("button", {
       class: "stat", type: "button", style: `--c: var(--${g.id})`,
       "aria-pressed": active.size === 1 && active.has(g.id) ? "true" : "false",
@@ -252,25 +253,49 @@ function sortPrs(prs, groupId) {
   return prs.sort((a, b) => a.requested_at.localeCompare(b.requested_at) || a.number - b.number);
 }
 
+// Rows of one group: open PRs, then at most MERGED_PAGE merged PRs and a
+// "Show more" row that appends the next page in place (a full re-render
+// would collapse the <details> the user just opened).
+function groupList(items) {
+  const open = items.filter((p) => p.status !== "merged");
+  const merged = sortPrs(items.filter((p) => p.status === "merged"), "merged");
+  const ul = el("ul", { class: "prs" }, ...open.map(renderRow));
+  let shown = 0;
+  const more = el("li", { class: "more" });
+  const showNext = () => {
+    const next = merged.slice(shown, shown + MERGED_PAGE);
+    shown += next.length;
+    more.before(...next.map(renderRow));
+    const left = merged.length - shown;
+    more.replaceChildren(left > 0 ? el("button", { type: "button", onclick: showNext },
+      `Show ${Math.min(left, MERGED_PAGE)} more (${left} left)`) : "");
+    more.hidden = left <= 0;
+  };
+  ul.append(more);
+  showNext();
+  return ul;
+}
+
 function renderGroups() {
   const by = dim(state.groupBy);
-  const prs = state.data.prs.filter(matches);
+  let prs = state.data.prs.filter(matches);
+  // Merged PRs appear in the Status view, or elsewhere only when the
+  // Merged status is selected.
+  if (by.id !== "status" && !(state.filters.get("status") || new Set()).has("merged")) {
+    prs = prs.filter((p) => p.status !== "merged");
+  }
   const box = $("groups");
   box.replaceChildren();
   for (const g of by.groups) {
     let items = prs.filter((p) => (p.tags[by.id] || []).includes(g.id));
     if (!items.length) continue;
-    // Outside the status view, finished PRs sink to the bottom of each group.
-    items = sortPrs(items, by.id === "status" ? g.id : null);
-    if (by.id !== "status") {
-      items = [...items.filter((p) => p.status !== "merged"), ...items.filter((p) => p.status === "merged")];
-    }
+    items = sortPrs(items, null);
     const open = !(by.id === "status" && g.id === "merged");
     box.append(el("details", { class: "group", open },
       el("summary", {},
         el("span", { class: "dot", style: by.id === "status" ? `--c: var(--${g.id})` : null }),
         g.name, el("span", { class: "count" }, `(${items.length})`)),
-      el("ul", { class: "prs" }, ...items.map(renderRow))));
+      groupList(items)));
   }
   $("empty").hidden = box.childElementCount > 0;
 }
