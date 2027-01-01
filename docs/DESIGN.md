@@ -1,6 +1,6 @@
 # pr-review-mailbox Design
 
-Status: v0.7 (2027-01-01), deployed.
+Status: v0.8 (2027-01-01), deployed.
 
 This document is the single source of truth for the design of this project. Every design change or new feature must update it in the same change (see `AGENTS.md`).
 
@@ -145,7 +145,7 @@ notes:
 
 - A markdown block at the top of the form explains what happens next (auto reply with queue position, notification when reviewed, auto close when the PRs are merged or closed) and links to the page.
 
-The page's "Request a review" button links to `https://github.com/shen-shanshan/pr-review-mailbox/issues/new?template=review-request.yml`. A second link "Open requests" opens the issue list filtered by `label:review-request`.
+The page's "Request a review" button links to `https://github.com/shen-shanshan/pr-review-mailbox/issues/new?template=review-request.yml`.
 
 ### 5.2 Intake (each run, for every open `review-request` issue)
 
@@ -244,7 +244,7 @@ Single page, English, static.
 
 ```
 +---------------------------------------------------------------------------+
-| (avatar) PR Review Mailbox [Request a review] [Open requests]  [☀/☾]     |
+| (avatar) PR Review Mailbox                [Request a review]    [☀/☾]     |
 | Updated 12 min ago                                                         |
 +---------------------------------------------------------------------------+
 | [Queued 12] [Needs re-review 3] [Waiting on author 8] [Approved 2] [Done 7d 5] |
@@ -282,7 +282,6 @@ Single page, English, static.
   "generated_at": "2027-01-01T08:17:00Z",
   "reviewer": "shen-shanshan",
   "mailbox_repo": "shen-shanshan/pr-review-mailbox",
-  "request_label": "review-request",
   "done_retention_days": 14,
   "repos": ["vllm-project/vllm", "Inferact/amd-kernels"],
   "dimensions": [
@@ -344,3 +343,4 @@ Single page, English, static.
 - 2027-01-01 v0.5: first deployment showed GITHUB_TOKEN search cannot see other repos; reads now use the required MAILBOX_TOKEN, writes keep GITHUB_TOKEN.
 - 2027-01-01 v0.6: favicon and header logo use the reviewer's GitHub avatar.
 - 2027-01-01 v0.7: favicon is a generated round PNG of the avatar (scripts/favicon.py).
+- 2027-01-01 v0.8: removed the "Open requests" header link (and `request_label` from data.json).

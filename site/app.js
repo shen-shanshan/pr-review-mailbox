@@ -111,8 +111,6 @@ function renderHeader() {
   reviewer.textContent = `@${d.reviewer}`;
   reviewer.href = `https://github.com/${d.reviewer}`;
   $("request-btn").href = `${repoUrl}/issues/new?template=review-request.yml`;
-  $("requests-link").href =
-    `${repoUrl}/issues?q=${encodeURIComponent(`is:issue is:open label:${d.request_label}`)}`;
   $("source-link").href = repoUrl;
   $("updated").textContent = `Updated ${ago(d.generated_at)} ago · ${new Date(d.generated_at).toLocaleString()}`;
 }
