@@ -98,4 +98,4 @@ Read [AGENTS.md](AGENTS.md) first. Every design change or new feature must updat
 
 ## License
 
-[GPL-3.0](LICENSE)
+[GPL-3.0](LICENSE). The page font is [LXGW Yozai](https://github.com/lxgw/yozai-font) (SIL OFL 1.1, see [site/fonts/OFL.txt](site/fonts/OFL.txt)), self-hosted as a Latin subset built by `scripts/build_fonts.py`.

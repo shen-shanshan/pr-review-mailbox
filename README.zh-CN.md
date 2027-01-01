@@ -98,4 +98,4 @@ python -m http.server -d site 8000                # 在 http://localhost:8000 �
 
 ## 许可证
 
-[GPL-3.0](LICENSE)
+[GPL-3.0](LICENSE)。页面字体为 [霞鹜悠哉体 LXGW Yozai](https://github.com/lxgw/yozai-font)（SIL OFL 1.1，见 [site/fonts/OFL.txt](site/fonts/OFL.txt)），以 `scripts/build_fonts.py` 生成的拉丁字符子集自托管。

@@ -1,3 +1,18 @@
+/* LXGW Yozai, Latin subset built by scripts/build_fonts.py (SIL OFL 1.1,
+   see fonts/OFL.txt). Medium covers the bold weights. */
+@font-face {
+  font-family: "Yozai";
+  src: url("fonts/yozai-regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Yozai";
+  src: url("fonts/yozai-medium.woff2") format("woff2");
+  font-weight: 500 700;
+  font-display: swap;
+}
+
 :root {
   --bg: #f6f8fa;
   --surface: #ffffff;
@@ -47,7 +62,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 15px/1.5 "Times New Roman", Times, "Liberation Serif", serif;
+  font: 15px/1.5 "Yozai", -apple-system, "Segoe UI", "Noto Sans", sans-serif;
 }
 
 a { color: var(--link); text-decoration: none; }
