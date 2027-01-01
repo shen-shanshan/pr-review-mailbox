@@ -21,6 +21,7 @@ repos:
 vips:
   - Fangzhou-Ai
   - whx-sjtu
+  - shen-shanshan
 
 # Label that marks review request issues (added by the issue form). Also
 # written in .github/workflows/update.yml (job condition) and the issue form.

@@ -1,6 +1,6 @@
 # pr-review-mailbox Design
 
-Status: v0.21 (2027-01-01), deployed.
+Status: v0.22 (2027-01-01), deployed.
 
 This document is the single source of truth for the design of this project. Every design change or new feature must update it in the same change (see `AGENTS.md`).
 
@@ -220,7 +220,7 @@ Queue order (used for "#N in the queue" and for sorting inside a group): VIP req
 
 ### 6.1 VIP requesters
 
-`vips` in `config/settings.yaml` lists GitHub logins (case-insensitive); initially `Fangzhou-Ai` and `whx-sjtu` (2027-01-01).
+`vips` in `config/settings.yaml` lists GitHub logins (case-insensitive); initially `Fangzhou-Ai` and `whx-sjtu`, plus `shen-shanshan` (2027-01-01).
 
 - A PR is VIP when one of its request issues was opened by a VIP. Only the requester counts: a PR written by a VIP but requested by someone else, or found only by the reviewed-by search, is not VIP.
 - VIP PRs come first in the queue ("#1 of N") and in every group, ordered among themselves by request time.
@@ -402,3 +402,4 @@ Single page, English, static.
 - 2027-01-01 v0.19: thin black ring around the favicon (header avatar unchanged).
 - 2027-01-01 v0.20: favicon ring color changed from black to dark blue `#0b3d91`.
 - 2027-01-01 v0.21: favicon ring color changed to light blue `#54aeff`.
+- 2027-01-01 v0.22: `shen-shanshan` added to the VIP list.
