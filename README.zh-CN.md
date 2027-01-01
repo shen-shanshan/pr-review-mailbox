@@ -32,6 +32,7 @@
 - **Group by** 可按 Status、Repo、Model、Feature、Type 分组。PR 会根据标题 tag、label 和改动文件自动打标签。
 - 点击任意标签即可按它筛选；搜索框支持标题、编号、作者和请求者。当前视图保存在 URL 中，可以直接分享。
 - 右上角按钮切换 light / dark 主题。
+- 网站图标（浏览器标签页和页面左上角）使用 reviewer 的 GitHub 头像。
 
 ## 工作原理
 

@@ -1,6 +1,6 @@
 # pr-review-mailbox Design
 
-Status: v0.5 (2027-01-01), deployed.
+Status: v0.6 (2027-01-01), deployed.
 
 This document is the single source of truth for the design of this project. Every design change or new feature must update it in the same change (see `AGENTS.md`).
 
@@ -243,7 +243,7 @@ Single page, English, static.
 
 ```
 +---------------------------------------------------------------------------+
-| PR Review Mailbox          [Request a review] [My requests]    [☀/☾]     |
+| (avatar) PR Review Mailbox [Request a review] [Open requests]  [☀/☾]     |
 | Updated 12 min ago                                                         |
 +---------------------------------------------------------------------------+
 | [Queued 12] [Needs re-review 3] [Waiting on author 8] [Approved 2] [Done 7d 5] |
@@ -270,6 +270,7 @@ Single page, English, static.
 - Tags on each row are clickable and add a filter; filters across dimensions are AND-ed, within one dimension OR-ed.
 - Search matches title, number, author and requester.
 - Group-by, filters and search are kept in the URL hash so a view can be shared.
+- Icons: the favicon (also `apple-touch-icon`) and the header logo are the reviewer's GitHub avatar, loaded from `https://github.com/<reviewer>.png`, so they follow avatar changes. The login is written in `site/index.html`; update it together with `reviewer` in `config/settings.yaml`.
 - Theme: follows `prefers-color-scheme` by default; the toggle stores the choice in `localStorage`. An inline script in `<head>` sets the theme before the first paint. Colors are CSS variables on `:root` and `[data-theme="dark"]` (GitHub-like palette, one color per status).
 - Security: all text from GitHub is inserted with `textContent` (never `innerHTML`); links are built only from validated `owner/repo/number`.
 
@@ -340,3 +341,4 @@ Single page, English, static.
 - 2027-01-01 v0.3: first implementation. Merge commits do not count as pushes; path-based labels (`ci/build`) not used for Type; model group Kimi-K2 renamed Kimi; manual add without `added_at` uses the PR creation time; dup / reject / done markers and trusted-comment rule; groups open by default except Recently done; `data.json` fields finalized.
 - 2027-01-01 v0.4: an approval stands through later pushes; only a re-request moves an approved PR to Needs re-review.
 - 2027-01-01 v0.5: first deployment showed GITHUB_TOKEN search cannot see other repos; reads now use the required MAILBOX_TOKEN, writes keep GITHUB_TOKEN.
+- 2027-01-01 v0.6: favicon and header logo use the reviewer's GitHub avatar.
