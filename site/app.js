@@ -297,7 +297,9 @@ function renderGroups() {
   const box = $("groups");
   box.replaceChildren();
   for (const g of by.groups) {
-    let items = prs.filter((p) => (p.tags[by.id] || []).includes(g.id));
+    // Each PR is listed once per view: under its first tag in this
+    // dimension (tags follow the group order of config/categories.yaml).
+    let items = prs.filter((p) => (p.tags[by.id] || [])[0] === g.id);
     if (!items.length) continue;
     items = sortPrs(items, null);
     const open = !(by.id === "status" && g.id === "merged");

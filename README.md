@@ -33,7 +33,7 @@ The page lists PRs requested through this mailbox and PRs that were already revi
 
 - Stat cards at the top count each status; click one to show only that status.
 - Merged PRs are listed in the Status view (50 at a time, with a **Show more** button). Other groupings show open PRs only, unless the Merged card is selected.
-- **Group by** Status, Repo, Model, Feature or Type. PRs are tagged automatically from their title tags, labels and changed files.
+- **Group by** Status, Repo, Model, Feature or Type. PRs are tagged automatically from their title tags, labels and changed files. A PR can have several tags, but it is listed only once per view, under the first matching group in the order of `config/categories.yaml` (specific groups first, e.g. ROCm is the last Feature group).
 - Click any tag to filter by it; use the search box for title, number, author or requester. The current view is kept in the URL, so it can be shared.
 - **↻ Reload** (next to "Updated … ago") loads the latest synced data without reloading the page or losing the current view. It does not start a sync.
 - **Run sync** in the footer is for the owner: it opens the workflow page, where **Run workflow** starts a sync right away.

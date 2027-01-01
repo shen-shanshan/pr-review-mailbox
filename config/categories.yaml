@@ -1,7 +1,10 @@
 # Grouping rules. See docs/DESIGN.md §7.
 #
-# A PR joins every group whose rule matches; a dimension without any match
-# puts the PR into `other`. All match keys are OR-ed:
+# A PR gets every group whose rule matches as a tag (shown on its row and
+# usable as a filter); a dimension without any match puts the PR into `other`.
+# When grouping by a dimension, the PR is listed only under its first
+# matching group in the order below, so put specific groups before broad
+# ones (e.g. ROCm last in Feature). All match keys are OR-ed:
 #   title_tags:  "[Tag]" tokens in the title, case-insensitive exact match
 #   title_regex: Python regexes searched in the title, case-insensitive
 #   labels:      GitHub labels of the PR, case-insensitive
@@ -49,16 +52,6 @@ dimensions:
             - "\\[MM\\]\\[CG\\]"
             - "(ViT|vision|encoder).*CUDA ?graph"
             - "CUDA ?graph.*(ViT|vision|encoder)"
-      - id: multimodal
-        name: Multimodal
-        match:
-          title_tags: ["Multimodal", "MM", "VLM", "Multi-modal"]
-          paths: ["vllm/multimodal/*"]
-      - id: rocm
-        name: ROCm
-        match:
-          title_tags: ["ROCm", "AMD", "RDNA", "RDNA4", "gfx942", "gfx950"]
-          labels: ["rocm"]
       - id: amd-kernels
         name: amd-kernels FlyDSL
         match:
@@ -82,7 +75,16 @@ dimensions:
         match:
           title_tags: ["Frontend", "Entrypoint", "Renderer"]
           labels: ["frontend"]
-
+      - id: multimodal
+        name: Multimodal
+        match:
+          title_tags: ["Multimodal", "MM", "VLM", "Multi-modal"]
+          paths: ["vllm/multimodal/*"]
+      - id: rocm
+        name: ROCm
+        match:
+          title_tags: ["ROCm", "AMD", "RDNA", "RDNA4", "gfx942", "gfx950"]
+          labels: ["rocm"]
   - id: type
     name: Type
     groups:

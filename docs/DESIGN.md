@@ -1,6 +1,6 @@
 # pr-review-mailbox Design
 
-Status: v0.22 (2027-01-01), deployed.
+Status: v0.23 (2027-01-01), deployed.
 
 This document is the single source of truth for the design of this project. Every design change or new feature must update it in the same change (see `AGENTS.md`).
 
@@ -238,7 +238,7 @@ Initial groups:
 | Status | Queued, Waiting on Author, Needs Re-Review, Approved, Waiting on CI Maintainers, Merged |
 | Repo | vllm, amd-kernels |
 | Model | DeepSeek-V4.1-Flash, GLM-5.4, Kimi, MiniMax-M3.1, Qwen-VL family, MiniCPM, Other |
-| Feature | ViT CUDA Graph, Multimodal, ROCm, amd-kernels FlyDSL, MoE / EPLB, Attention, KV Cache / Offload, Frontend, Other |
+| Feature | ViT CUDA Graph, amd-kernels FlyDSL, MoE / EPLB, Attention, KV Cache / Offload, Frontend, Multimodal, ROCm, Other |
 | Type | Bugfix, Perf, Feature, CI, Doc, Test, Refactor, Security, Other |
 
 Rule format (a PR joins every group whose rule matches; a dimension with no match gets `Other`):
@@ -260,6 +260,8 @@ dimensions:
 ```
 
 All `match` keys are OR-ed; `only_repos` is AND-ed with them. A title tag such as `[CI/Build]` also yields its `/`-separated parts (`ci`, `build`). `config/overrides.yaml` can force groups for one PR. Changed-file paths are fetched in the same GraphQL query as the PR (first 100 files).
+
+Primary group: a PR's tags in a dimension keep the order of the groups in `config/categories.yaml` (override `groups` keep their own order), and the first one is its primary group, the only one it is listed under when grouping by that dimension. Groups are therefore ordered from specific to broad; in Feature, ROCm comes last (decided 2027-01-01), so `[ROCm][MoE] ...` is listed under MoE / EPLB and `[MM][CG] ...` under ViT CUDA Graph rather than Multimodal. On 2027-01-01, 45 PRs had several Feature tags and 3 several Type tags; Model, Repo and Status have one tag per PR.
 
 GitHub labels that vllm's labeler bot applies from changed paths (e.g. `ci/build` for any Dockerfile change, `documentation` for any doc change) are not used for the Type dimension, because they say what files changed, not what the PR is.
 
@@ -307,7 +309,7 @@ Single page, English, static.
 
 - Reload and Run sync: a **↻ Reload** button next to "Updated … ago" re-fetches `data.json` (`?t=<now>`, `cache: "no-store"`) and re-renders in place, keeping group-by, filters and search, then says "New data loaded." or "Already the latest sync.". It does not start a sync and costs no GitHub API call, so it is open to everyone. Starting a sync needs write access (`workflow_dispatch`), and a static page cannot hold a token, so the footer only links **Run sync** to the workflow page (`/actions/workflows/update.yml`), where the reviewer clicks Run workflow; visitors see no run button there. Rejected alternatives: a prefilled "refresh" issue (spams issues, open to abuse) and a token-holding proxy such as a Cloudflare Worker (an extra backend to run).
 - Stat cards: one per status, plus a line with the open count, per-repo open counts and the median wait of `Queued` PRs. Clicking a card shows only that status; clicking it again clears the filter.
-- Group by: Status (default), Repo, Model, Feature, Type. Groups are `<details>` elements; all are open except "Merged" in the Status view. Empty groups are hidden. A PR with several tags in the grouped dimension appears in each of those groups. Inside a group open PRs are sorted by request time, merged PRs by merge time (latest first) after the open ones.
+- Group by: Status (default), Repo, Model, Feature, Type. Groups are `<details>` elements; all are open except "Merged" in the Status view. Empty groups are hidden. A PR is listed exactly once per view: under its first tag in the grouped dimension (its primary group, §7), even when it has several tags there; the other tags stay on the row and work as filters. Inside a group open PRs are sorted by request time, merged PRs by merge time (latest first) after the open ones.
 - Merged PRs appear in the Status view only, unless the Merged status is selected as a filter (e.g. click the Merged card, then group by Model to see merged PRs per model). In any group at most 50 merged rows are shown first; a "Show 50 more (N left)" row appends the next 50 in place, so the open `<details>` is not re-rendered.
 - Each row: `repo#number`, title, Draft badge, then "by <author> · requested by @<requester> (#<issue>) [VIP] · <status-specific age>", clickable tags (status colored, `other` omitted), and a note line with the override note and the requesters' notes.
 - Tags on each row are clickable and add a filter; filters across dimensions are AND-ed, within one dimension OR-ed.
@@ -403,3 +405,4 @@ Single page, English, static.
 - 2027-01-01 v0.20: favicon ring color changed from black to dark blue `#0b3d91`.
 - 2027-01-01 v0.21: favicon ring color changed to light blue `#54aeff`.
 - 2027-01-01 v0.22: `shen-shanshan` added to the VIP list.
+- 2027-01-01 v0.23: each PR is listed once per group-by view, under its primary (first) group; Feature groups reordered specific-first with ROCm last.
