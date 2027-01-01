@@ -1,6 +1,6 @@
 # pr-review-mailbox Design
 
-Status: v0.15 (2027-01-01), deployed.
+Status: v0.16 (2027-01-01), deployed.
 
 This document is the single source of truth for the design of this project. Every design change or new feature must update it in the same change (see `AGENTS.md`).
 
@@ -66,7 +66,9 @@ flowchart LR
 - Two tokens. **Reads** (search, PR details, request issues) use `MAILBOX_TOKEN`, a fine-grained personal access token of the reviewer with read-only access to public repositories, stored as a repository secret. It is required: the workflow's `GITHUB_TOKEN` is a GitHub App token whose search API only covers this repository, so `reviewed-by:` searches in vllm / amd-kernels return nothing (seen on the first deployment, 2027-01-01). **Writes** (issue comments, labels, closing) use `GITHUB_TOKEN` (`issues: write`), so bot replies come from `github-actions[bot]`. Each falls back to the other, and locally to `gh auth token`. Without `MAILBOX_TOKEN` in Actions the run prints a warning.
 - Workflow permissions: `contents: write` (only to commit the rolled archive), `issues: write`, `pages: write`, `id-token: write`.
 - Each run also makes sure the labels `review-request`, `repo:vllm` and `repo:amd-kernels` exist.
-- Runs are serialized with a workflow `concurrency` group, so two runs never comment on the same issue at once.
+- Runs are serialized with a `concurrency` group on the `sync` job, so two runs never comment on the same issue at once.
+- Issue events trigger a run only for issues labeled `review-request` (job condition `contains(github.event.issue.labels.*.name, 'review-request')`); any other issue, which anyone can open, is skipped. The issue form adds the label at creation, so the `opened` event already carries it. The concurrency group is on the job, not the workflow, so a skipped run never enters the group and cannot replace a pending run. The label is written in the workflow and must match `request_label` in `config/settings.yaml`.
+- Who can trigger: schedule (GitHub); `push` and `workflow_dispatch` need write access (only the reviewer); issue events from anyone, limited as above. Pull requests from forks do not run this workflow.
 
 ### 3.1 Repository layout
 
@@ -383,3 +385,4 @@ Single page, English, static.
 - 2027-01-01 v0.13: merged-PR archive `data/merged_archive.json` (cutoff 2027-01-01, 246 PRs); syncs fetch only PRs merged since the cutoff (about 9 s instead of 50 s); monthly roll committed by the workflow.
 - 2027-01-01 v0.14: page font changed to Times New Roman (15 px).
 - 2027-01-01 v0.15: page font changed to LXGW Yozai (self-hosted Latin WOFF2 subset, Regular + Medium).
+- 2027-01-01 v0.16: issue events run the sync only for `review-request` issues; concurrency moved to the sync job.

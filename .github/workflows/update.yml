@@ -25,12 +25,19 @@ permissions:
   pages: write
   id-token: write
 
-concurrency:
-  group: update-review-queue
-  cancel-in-progress: false
-
 jobs:
   sync:
+    # Issue events only matter for review requests; any other issue (opened
+    # by anyone) is skipped. Keep the label in sync with request_label in
+    # config/settings.yaml.
+    if: >-
+      github.event_name != 'issues' ||
+      contains(github.event.issue.labels.*.name, 'review-request')
+    # Job-level, so skipped runs never enter the group and cannot replace a
+    # pending run.
+    concurrency:
+      group: update-review-queue
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

@@ -38,7 +38,7 @@ The page lists PRs requested through this mailbox and PRs that were already revi
 
 ## How it works
 
-A GitHub Actions workflow ([`update.yml`](.github/workflows/update.yml)) runs every hour, on every new or edited request issue, and on every push to `master`. It:
+A GitHub Actions workflow ([`update.yml`](.github/workflows/update.yml)) runs every hour, on every new or edited request issue (issues without the `review-request` label are ignored), and on every push to `master`. It:
 
 1. reads open request issues and searches PRs already reviewed,
 2. fetches the PRs, works out their status and tags,

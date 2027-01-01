@@ -15,7 +15,8 @@ repos:
   - name: Inferact/amd-kernels
     short: amd-kernels
 
-# Label that marks review request issues (added by the issue form).
+# Label that marks review request issues (added by the issue form). Also
+# written in .github/workflows/update.yml (job condition) and the issue form.
 request_label: review-request
 
 # Teams whose approval a repository's ruleset requires for some paths

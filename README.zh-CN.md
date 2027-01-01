@@ -38,7 +38,7 @@
 
 ## 工作原理
 
-GitHub Actions workflow（[`update.yml`](.github/workflows/update.yml)）每小时运行一次，有新建或编辑的请求 issue 时、以及每次 push 到 `master` 时也会运行。它会：
+GitHub Actions workflow（[`update.yml`](.github/workflows/update.yml)）每小时运行一次，有新建或编辑的请求 issue 时（不带 `review-request` label 的 issue 会被忽略）、以及每次 push 到 `master` 时也会运行。它会：
 
 1. 读取 open 的请求 issue，并搜索已经 review 过的 PR；
 2. 拉取 PR 信息，算出状态和标签；
