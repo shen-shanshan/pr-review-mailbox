@@ -17,7 +17,7 @@ A change that skips either rule is incomplete.
 
 - Single branch `master`. No generated data is committed; the workflow deploys a Pages artifact.
 - Manual queue adjustments go into `config/overrides.yaml`, grouping rules into `config/categories.yaml`, global settings into `config/settings.yaml`.
-- Backend: Python 3.11+, standard library plus PyYAML. Frontend: plain HTML/CSS/JS, no framework, no build step.
+- Backend: Python 3.11+, standard library plus PyYAML (Pillow only for `scripts/favicon.py`). Frontend: plain HTML/CSS/JS, no framework, no build step.
 - The page UI text is English.
 - Treat issue bodies and all GitHub text as untrusted: never interpolate them into workflow `run:` commands, and insert them into the page with `textContent`, never `innerHTML`.
 - Workflow writes to GitHub must be idempotent (hidden `<!-- mailbox:... -->` comment markers); never post a comment without checking its marker first.

@@ -38,6 +38,9 @@ jobs:
           MAILBOX_TOKEN: ${{ secrets.MAILBOX_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python scripts/sync.py
+      # A missing favicon must not block the deployment.
+      - name: Favicon
+        run: python scripts/favicon.py || echo "::warning::could not build favicon.png"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

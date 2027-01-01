@@ -32,7 +32,7 @@ The page lists PRs requested through this mailbox and PRs that were already revi
 - **Group by** Status, Repo, Model, Feature or Type. PRs are tagged automatically from their title tags, labels and changed files.
 - Click any tag to filter by it; use the search box for title, number, author or requester. The current view is kept in the URL, so it can be shared.
 - Switch between light and dark themes with the button in the top-right corner.
-- The site icon (browser tab and header) is the reviewer's GitHub avatar.
+- The site icon (browser tab and header) is the reviewer's GitHub avatar, shown as a circle.
 
 ## How it works
 
@@ -74,6 +74,7 @@ prs:
 pip install -r requirements.txt
 python -m unittest discover -s tests              # unit tests
 python scripts/sync.py --dry-run                  # real data, no writes to GitHub
+python scripts/favicon.py                         # round favicon from the avatar
 python -m http.server -d site 8000                # preview at http://localhost:8000
 ```
 

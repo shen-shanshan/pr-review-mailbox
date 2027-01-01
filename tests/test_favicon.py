@@ -1,0 +1,23 @@
+import sys
+import unittest
+
+import helpers
+
+sys.path.insert(0, str(helpers.ROOT / "scripts"))
+from favicon import SIZE, circle_icon  # noqa: E402
+from PIL import Image  # noqa: E402
+
+
+class FaviconTest(unittest.TestCase):
+    def test_round_and_transparent_corners(self):
+        icon = circle_icon(Image.new("RGB", (300, 300), (200, 30, 30)))
+        self.assertEqual(icon.size, (SIZE, SIZE))
+        self.assertEqual(icon.mode, "RGBA")
+        for corner in [(0, 0), (SIZE - 1, 0), (0, SIZE - 1), (SIZE - 1, SIZE - 1)]:
+            self.assertEqual(icon.getpixel(corner)[3], 0)
+        self.assertEqual(icon.getpixel((SIZE // 2, SIZE // 2)), (200, 30, 30, 255))
+        self.assertEqual(icon.getpixel((SIZE // 2, 1))[3] > 0, True)
+
+
+if __name__ == "__main__":
+    unittest.main()
