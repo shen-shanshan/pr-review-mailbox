@@ -1,6 +1,6 @@
 # pr-review-mailbox Design
 
-Status: v0.24 (2027-01-01), deployed.
+Status: v0.25 (2027-01-01), deployed.
 
 This document is the single source of truth for the design of this project. Every design change or new feature must update it in the same change (see `AGENTS.md`).
 
@@ -43,7 +43,7 @@ Open tracked PRs are shown in the queue. Every merged PR in the allowed reposito
 
 ```mermaid
 flowchart LR
-  V[Visitor] -->|"Request a review" button| F[Issue form<br/>review-request.yml]
+  V[Visitor] -->|"Request Review" button| F[Issue form<br/>review-request.yml]
   F --> I[Issue in this repo<br/>label: review-request]
   I -->|issues: opened/edited/reopened| W
   C[cron hourly] --> W
@@ -163,7 +163,7 @@ notes:
 
 - A markdown block at the top of the form explains what happens next (auto reply with queue position, notification when reviewed, auto close when the PRs are merged or closed) and links to the page.
 
-The page's "Request a review" button links to `https://github.com/shen-shanshan/pr-review-mailbox/issues/new?template=review-request.yml`.
+The page's "Request Review" button links to `https://github.com/shen-shanshan/pr-review-mailbox/issues/new?template=review-request.yml`.
 
 ### 5.2 Intake (each run, for every open `review-request` issue)
 
@@ -285,7 +285,7 @@ Single page, English, static.
 
 ```
 +---------------------------------------------------------------------------+
-| (avatar) PR Review Mailbox                [Request a review]    [☀/☾]     |
+| (avatar) PR Review Mailbox                [Request Review]      [☀/☾]     |
 | Updated 12 min ago                                                         |
 +---------------------------------------------------------------------------+
 | [Queued 12][Waiting on Author 8][Needs Re-Review 3][Approved 2][Waiting on CI Maintainers 1][Merged 246] |
@@ -407,3 +407,4 @@ Single page, English, static.
 - 2027-01-01 v0.22: `shen-shanshan` added to the VIP list.
 - 2027-01-01 v0.23: each PR is listed once per group-by view, under its primary (first) group; Feature groups reordered specific-first with ROCm last.
 - 2027-01-01 v0.24: default theme is dark (no longer follows the OS setting); a saved toggle choice still wins.
+- 2027-01-01 v0.25: header button renamed from "Request a review" to "Request Review".

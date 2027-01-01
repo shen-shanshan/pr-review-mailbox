@@ -8,7 +8,7 @@ A public review queue and mailbox for [@shen-shanshan](https://github.com/shen-s
 
 ## Request a review
 
-1. Click **Request a review** on the page (or [open the form directly](https://github.com/shen-shanshan/pr-review-mailbox/issues/new?template=review-request.yml)).
+1. Click **Request Review** on the page (or [open the form directly](https://github.com/shen-shanshan/pr-review-mailbox/issues/new?template=review-request.yml)).
 2. List the PRs, one per line, as links or `owner/repo#number`, and optionally add notes.
 3. Submit. Within a few minutes a bot replies with each PR's position in the queue, and the PRs appear on the page.
 4. You are mentioned in the issue whenever a review is submitted on one of the PRs.

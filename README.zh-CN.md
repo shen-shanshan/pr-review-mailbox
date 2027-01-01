@@ -8,7 +8,7 @@
 
 ## 请求 review
 
-1. 点击网页上的 **Request a review**（或[直接打开表单](https://github.com/shen-shanshan/pr-review-mailbox/issues/new?template=review-request.yml)）。
+1. 点击网页上的 **Request Review**（或[直接打开表单](https://github.com/shen-shanshan/pr-review-mailbox/issues/new?template=review-request.yml)）。
 2. 按行填写 PR，可以是链接，也可以是 `owner/repo#number`；备注可选。
 3. 提交。几分钟内机器人会回复每个 PR 在队列中的位置，PR 也会出现在网页上。
 4. 每当这些 PR 收到 review，你都会在 issue 里被 @ 通知。
