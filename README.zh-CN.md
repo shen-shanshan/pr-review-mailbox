@@ -45,7 +45,7 @@ GitHub Actions workflow（[`update.yml`](.github/workflows/update.yml)）每小�
 3. 按需回复请求 issue、打 label、关闭 issue；
 4. 生成 `data.json`，并把静态页面部署到 GitHub Pages；CSS / JS 链接带上 commit 版本号，避免浏览器把缓存的旧文件和新页面混用。
 
-不提交任何数据：每次运行都重新计算，请求 issue 的处理状态保存在机器人评论里的隐藏标记中。完整设计见 [docs/DESIGN.md](docs/DESIGN.md)。
+截止日期之前合入的 PR 保存在 [`data/merged_archive.json`](data/merged_archive.json) 中，每次运行只拉取截止日期之后合入的 PR（一次同步约 10 秒）。每月 1 号 workflow 会把截止日期挪到当天并提交归档；也可以在 Actions 页面用 **Run workflow → roll_archive** 手动滚动。其余数据每次运行都重新计算，请求 issue 的处理状态保存在机器人评论里的隐藏标记中。完整设计见 [docs/DESIGN.md](docs/DESIGN.md)。
 
 ## 配置（仓库所有者）
 
@@ -76,6 +76,7 @@ prs:
 pip install -r requirements.txt
 python -m unittest discover -s tests              # 单元测试
 python scripts/sync.py --dry-run                  # 使用真实数据，不写入 GitHub
+python scripts/sync.py --dry-run --roll-archive   # 同时重建 data/merged_archive.json
 python scripts/favicon.py                         # 用头像生成圆形 favicon
 python -m http.server -d site 8000                # 在 http://localhost:8000 预览
 ```

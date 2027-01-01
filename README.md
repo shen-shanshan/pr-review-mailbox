@@ -45,7 +45,7 @@ A GitHub Actions workflow ([`update.yml`](.github/workflows/update.yml)) runs ev
 3. replies to, labels and closes request issues as needed,
 4. writes `data.json` and deploys the static page to GitHub Pages, with the CSS / JS links versioned by commit so browsers never mix cached old files with a new page.
 
-No data is committed: everything is recomputed on each run, and the state of request issues is kept in hidden markers in the bot's comments. See [docs/DESIGN.md](docs/DESIGN.md) for the full design.
+Merged PRs from before a cutoff date are kept in [`data/merged_archive.json`](data/merged_archive.json), so each run only fetches PRs merged since then (a sync takes about 10 s). On the 1st of every month the workflow moves the cutoff to that day and commits the archive; you can also do it by hand with **Run workflow → roll_archive**. Everything else is recomputed on each run, and the state of request issues is kept in hidden markers in the bot's comments. See [docs/DESIGN.md](docs/DESIGN.md) for the full design.
 
 ## Configuration (for the owner)
 
@@ -76,6 +76,7 @@ prs:
 pip install -r requirements.txt
 python -m unittest discover -s tests              # unit tests
 python scripts/sync.py --dry-run                  # real data, no writes to GitHub
+python scripts/sync.py --dry-run --roll-archive   # also rebuild data/merged_archive.json
 python scripts/favicon.py                         # round favicon from the avatar
 python -m http.server -d site 8000                # preview at http://localhost:8000
 ```

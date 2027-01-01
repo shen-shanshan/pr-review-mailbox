@@ -1,6 +1,6 @@
 # pr-review-mailbox Design
 
-Status: v0.12 (2027-01-01), deployed.
+Status: v0.13 (2027-01-01), deployed.
 
 This document is the single source of truth for the design of this project. Every design change or new feature must update it in the same change (see `AGENTS.md`).
 
@@ -16,7 +16,7 @@ pr-review-mailbox is a public GitHub Pages site that shows the pull requests wai
 Non-goals (v1):
 
 - No backend server, no database, no third-party form service.
-- No history or trend charts (no data is persisted between runs; see §4).
+- No history or trend charts (only the merged-PR archive is persisted; see §4).
 - The page UI is English only (READMEs are bilingual).
 - PRs that GitHub auto-requests from the reviewer via CODEOWNERS are **not** shown (about 275 in vllm; too noisy). Only explicit requests through this project and PRs the reviewer already reviewed are tracked.
 
@@ -61,10 +61,10 @@ flowchart LR
 ```
 
 - Only one branch, `master`. It holds the code, the config and the manual overrides.
-- No data is committed. Each workflow run recomputes everything from the GitHub API and from state stored on the issues themselves (labels and hidden comment markers), then deploys the site as a Pages artifact (`actions/upload-pages-artifact` + `actions/deploy-pages`).
+- The only committed data is the merged-PR archive `data/merged_archive.json` (§4.1), rewritten by the workflow once a month. Everything else is recomputed on each run from the GitHub API, the archive and state stored on the issues themselves (labels and hidden comment markers); the site is deployed as a Pages artifact (`actions/upload-pages-artifact` + `actions/deploy-pages`).
 - Any push to `master` triggers a run, so code and config changes go live within minutes. The reviewer never edits generated data by hand; manual adjustments go into `config/overrides.yaml`.
 - Two tokens. **Reads** (search, PR details, request issues) use `MAILBOX_TOKEN`, a fine-grained personal access token of the reviewer with read-only access to public repositories, stored as a repository secret. It is required: the workflow's `GITHUB_TOKEN` is a GitHub App token whose search API only covers this repository, so `reviewed-by:` searches in vllm / amd-kernels return nothing (seen on the first deployment, 2027-01-01). **Writes** (issue comments, labels, closing) use `GITHUB_TOKEN` (`issues: write`), so bot replies come from `github-actions[bot]`. Each falls back to the other, and locally to `gh auth token`. Without `MAILBOX_TOKEN` in Actions the run prints a warning.
-- Workflow permissions: `contents: read`, `issues: write`, `pages: write`, `id-token: write`.
+- Workflow permissions: `contents: write` (only to commit the rolled archive), `issues: write`, `pages: write`, `id-token: write`.
 - Each run also makes sure the labels `review-request`, `repo:vllm` and `repo:amd-kernels` exist.
 - Runs are serialized with a workflow `concurrency` group, so two runs never comment on the same issue at once.
 
@@ -92,6 +92,9 @@ scripts/
     classify.py                       # rule-based tags (§7)
     intake.py                         # request issue decisions (§5), pure functions
     build.py                          # tracked set -> data.json (§9.1)
+    archive.py                        # merged-PR archive (§4.1)
+data/
+  merged_archive.json                 # merged PRs before the cutoff (§4.1), committed
 site/
   index.html  app.js  styles.css      # static page, no build step
 tests/                                # unittest; helpers.py builds API-shaped objects
@@ -102,9 +105,9 @@ AGENTS.md  README.md  README.zh-CN.md
 
 Python 3.11+, standard library plus `PyYAML` and `Pillow` (favicon only). The frontend is plain HTML/CSS/JS with no framework and no build step.
 
-## 4. State without persistence
+## 4. State
 
-All state is derived each run:
+All state except the merged-PR archive is derived each run:
 
 | State | Stored in |
 |---|---|
@@ -115,12 +118,22 @@ All state is derived each run:
 | "Reported PR X as duplicate" | `<!-- mailbox:dup:<owner>/<repo>#<n> -->` |
 | "Rejected line L" | `<!-- mailbox:reject:<sha1(L)[:12]> -->` |
 | "Closed as finished" | `<!-- mailbox:done:<issue> -->` |
-| Merged | GitHub search `is:pr is:merged reviewed-by:<reviewer> -author:<reviewer>` in the allowed repos (no date limit); completed request issues only add their requesters to these PRs |
+| Merged | `data/merged_archive.json` for PRs merged before its cutoff, plus GitHub search `is:pr is:merged reviewed-by:<reviewer> -author:<reviewer> merged:>=<cutoff>` in the allowed repos; completed request issues only add their requesters to these PRs |
 | Manual adjustments | `config/overrides.yaml` on `master` |
 
 Because acknowledgements and notifications are keyed by hidden markers, every run is idempotent: a failed or repeated run never posts a duplicate comment.
 
 Markers are trusted only in comments by a bot account or by an `OWNER` / `MEMBER` / `COLLABORATOR` of this repository, so a requester cannot suppress messages by pasting a marker into their own comment.
+
+### 4.1 Merged-PR archive
+
+Fetching every merged PR on each run made a sync take about 50 s (272 PRs fetched on 2027-01-01). Merged PRs hardly change, so `data/merged_archive.json` keeps those merged before a `cutoff` date (`scripts/mailbox/archive.py`):
+
+- Format: `{"cutoff": "YYYY-MM-DD", "count": N, "prs": [...]}`, entries sorted by repo and number for small diffs. Each entry keeps the raw GraphQL fields needed for a merged PR (`number`, `title`, `url`, `state`, `isDraft`, `merged`, `createdAt`, `closedAt`, `author`, `repository`, `labels`, `files` (first 100), `reviews` of the reviewer), not computed tags, so changes to `config/categories.yaml` re-tag archived PRs too. Only merged PRs with a submitted review by the reviewer are archived.
+- Normal run: search merged PRs with `merged:>=<cutoff>` only, fetch PRs that are not archived, and take archived PRs from the file. On 2027-01-01 this is 24 PRs fetched instead of 272 and about 9 s instead of 50 s, with an identical `data.json`.
+- Roll (`sync.py --roll-archive`): search all merged PRs (no date limit), fetch the ones not in the archive, and write a new archive whose cutoff is the current UTC day, adding every fetched merged-and-reviewed PR merged before it. Existing entries are kept as they are.
+- Schedule: the workflow rolls at `41 0 1 * *` (00:41 UTC on the 1st of each month), or when run by hand with the `roll_archive` input, and commits the file as `github-actions[bot]` (`git pull --rebase` before the push). The monthly commit also keeps the repository active, so GitHub does not disable the hourly schedule after 60 days without activity.
+- Limitation: a PR merged before the cutoff that the reviewer reviews only after it was merged appears at the next roll.
 
 ## 5. Review request flow
 
@@ -190,7 +203,7 @@ Colors are GitHub's palette (light / dark): gray `#6e7781` / `#8b949e`, red `#cf
 
 "Pushed after the review" is the latest of: the committer date of the last non-merge commit among the last 20 commits, and the time of a `HeadRefForcePushedEvent`. Merge commits (two or more parents, e.g. merging `main` into the PR branch) do not count, so keeping a branch up to date does not move a PR to Needs Re-Review. The committer date is used (not the author date) because a rebase updates it. `PENDING` (unsubmitted) reviews are ignored.
 
-The search API returns at most 1000 results per query; when the merged search has more, `sync.py` splits it by merge year (`merged:YYYY-01-01..YYYY-12-31`, from 2023). About 250 merged PRs on 2027-01-01, so one sync run takes about a minute and `data.json` is about 250 KB. Merged PRs keep only their first 100 changed files (used for grouping); the REST fallback for larger file lists runs for open PRs only.
+The search API returns at most 1000 results per query; when the merged search has more, `sync.py` splits it by merge year (`merged:YYYY-01-01..YYYY-12-31`, from 2023). About 250 merged PRs on 2027-01-01; `data.json` is about 250 KB and the archive about 300 KB. Merged PRs keep only their first 100 changed files (used for grouping); the REST fallback for larger file lists runs for open PRs only.
 
 Team approvals (`scripts/mailbox/required.py`, configured as `required_teams` in `config/settings.yaml`):
 
@@ -364,3 +377,4 @@ Single page, English, static.
 - 2027-01-01 v0.10: statuses renamed to title case and reordered (Queued, Waiting on Author, Needs Re-Review, Approved, Waiting on CI Maintainers, Merged) with new colors (gray, red, yellow, green, blue, purple); Recently done renamed Merged and now lists merged PRs only (status id `done` -> `merged`).
 - 2027-01-01 v0.11: deploy adds `?v=<commit>` to styles.css / app.js links so cached old assets are never mixed with a newer page.
 - 2027-01-01 v0.12: Merged lists every merged PR the reviewer reviewed, over all time (`done_retention_days` removed); merged search split by year above 1000 results; merged PRs shown only in the Status view or with the Merged filter; Merged groups paginated 50 rows at a time.
+- 2027-01-01 v0.13: merged-PR archive `data/merged_archive.json` (cutoff 2027-01-01, 246 PRs); syncs fetch only PRs merged since the cutoff (about 9 s instead of 50 s); monthly roll committed by the workflow.

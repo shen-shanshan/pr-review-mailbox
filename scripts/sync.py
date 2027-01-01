@@ -3,7 +3,8 @@
 
 Run by .github/workflows/update.yml. Locally:
 
-    python scripts/sync.py --dry-run     # read-only, prints planned writes
+    python scripts/sync.py --dry-run                  # read-only, prints planned writes
+    python scripts/sync.py --dry-run --roll-archive   # also roll data/merged_archive.json
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from mailbox import archive as merged_archive  # noqa: E402
 from mailbox.build import Tracked, build_data, compute_statuses, queue_positions  # noqa: E402
 from mailbox.config import ROOT, load_categories, load_overrides, load_settings  # noqa: E402
 from mailbox.github import GitHub  # noqa: E402
@@ -47,6 +49,10 @@ def main() -> int:
     ap.add_argument("--dry-run", action="store_true",
                     help="do not write to GitHub; print the planned writes")
     ap.add_argument("--out", default=str(ROOT / "site" / "data.json"))
+    ap.add_argument("--archive", default=str(merged_archive.ARCHIVE_PATH),
+                    help="archive of merged PRs (docs/DESIGN.md §4.1)")
+    ap.add_argument("--roll-archive", action="store_true",
+                    help="search all merged PRs and move the archive cutoff to today")
     args = ap.parse_args()
 
     settings = load_settings()
@@ -76,18 +82,25 @@ def main() -> int:
     open_issues = load_issues("open")
     done_issues = [i for i in load_issues("closed") if i.state_reason == "completed"]
 
-    # 2. PRs the reviewer reviewed: open ones, and every merged one.
+    # 2. PRs the reviewer reviewed: open ones, and every merged one. Merged
+    #    PRs before the archive cutoff come from the archive; a roll searches
+    #    all of them again to pick up reviews made after a PR was merged.
+    archive = merged_archive.load(Path(args.archive))
     repo_q = " ".join(f"repo:{r}" for r in settings.repo_names.values())
     base_q = f"is:pr reviewed-by:{settings.reviewer} -author:{settings.reviewer} {repo_q}"
     reviewed_open = gh.search_prs(f"{base_q} is:open")
-    reviewed_merged = search_merged(gh, f"{base_q} is:merged", now.year)
+    merged_q = f"{base_q} is:merged"
+    if archive.cutoff and not args.roll_archive:
+        merged_q += f" merged:>={archive.cutoff}"
+    reviewed_merged = search_merged(gh, merged_q, now.year)
 
-    # 3. Fetch every PR that may be tracked.
+    # 3. Fetch every PR that may be tracked and is not archived.
     wanted = [r for i in open_issues + done_issues for r in i.refs
               if settings.canonical_repo(r.repo)]
     wanted += reviewed_open + reviewed_merged
     wanted += [ref for ref, o in overrides.items() if o.add]
-    prs = gh.fetch_prs(wanted, settings.reviewer)
+    fetched = gh.fetch_prs([r for r in wanted if r not in archive.prs], settings.reviewer)
+    prs: dict[PRRef, dict | None] = {**archive.prs, **fetched}
 
     # 4. Tracked set.
     owner = owned_refs(open_issues, prs, settings)
@@ -110,7 +123,7 @@ def main() -> int:
         for ref in issue.refs:
             if issue.acked(ref) and (t := track(ref, "request")):
                 t.requests.append(issue)
-    for ref in reviewed_open + reviewed_merged:
+    for ref in [*reviewed_open, *reviewed_merged, *archive.prs]:
         track(ref, "reviewed")
     for ref, o in overrides.items():
         if o.add:
@@ -146,11 +159,19 @@ def main() -> int:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
 
+    if args.roll_archive:
+        rolled = merged_archive.roll(archive, fetched, now.strftime("%Y-%m-%d"))
+        merged_archive.save(rolled, Path(args.archive))
+        print(f"rolled {args.archive}: cutoff {archive.cutoff} -> {rolled.cutoff}, "
+              f"{len(archive.prs)} -> {len(rolled.prs)} PRs")
+
     counts: dict[str, int] = {}
     for p in data["prs"]:
         counts[p["status"]] = counts.get(p["status"], 0) + 1
     print(f"wrote {out}: {len(data['prs'])} PRs {counts}; "
-          f"{len(open_issues)} open requests; {len(gh.writes)} GitHub writes"
+          f"{len(open_issues)} open requests; {len(fetched)} PRs fetched, "
+          f"{len(archive.prs)} from archive (cutoff {archive.cutoff}); "
+          f"{len(gh.writes)} GitHub writes"
           + (" (dry run)" if args.dry_run else ""))
     return 0
 

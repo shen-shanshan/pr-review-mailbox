@@ -5,14 +5,22 @@ name: Update review queue
 on:
   schedule:
     - cron: "17 * * * *"
+    # Monthly: roll data/merged_archive.json forward (docs/DESIGN.md §4.1).
+    # Must match ROLL_CRON below.
+    - cron: "41 0 1 * *"
   issues:
     types: [opened, edited, reopened, closed, labeled]
   push:
     branches: [master]
   workflow_dispatch:
+    inputs:
+      roll_archive:
+        description: Roll the merged-PR archive forward to today and commit it
+        type: boolean
+        default: false
 
 permissions:
-  contents: read
+  contents: write  # only for committing the rolled archive
   issues: write
   pages: write
   id-token: write
@@ -34,10 +42,33 @@ jobs:
       # interpolated into this workflow. MAILBOX_TOKEN (read-only user token)
       # is used for reads, GITHUB_TOKEN for issue comments and labels.
       - name: Sync
+        id: sync
         env:
           MAILBOX_TOKEN: ${{ secrets.MAILBOX_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python scripts/sync.py
+          EVENT_SCHEDULE: ${{ github.event.schedule }}
+          ROLL_INPUT: ${{ inputs.roll_archive }}
+          ROLL_CRON: "41 0 1 * *"
+        run: |
+          if [ "$EVENT_SCHEDULE" = "$ROLL_CRON" ] || [ "$ROLL_INPUT" = "true" ]; then
+            python scripts/sync.py --roll-archive
+            echo "rolled=true" >> "$GITHUB_OUTPUT"
+          else
+            python scripts/sync.py
+          fi
+      - name: Commit rolled archive
+        if: steps.sync.outputs.rolled == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/merged_archive.json
+          if git diff --cached --quiet; then
+            echo "archive unchanged"
+          else
+            git commit -m "Roll the merged PR archive to $(date -u +%Y-%m-%d)"
+            git pull --rebase origin master
+            git push origin HEAD:master
+          fi
       # A missing favicon must not block the deployment.
       - name: Favicon
         run: python scripts/favicon.py || echo "::warning::could not build favicon.png"

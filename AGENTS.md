@@ -15,7 +15,7 @@ A change that skips either rule is incomplete.
 
 ## Conventions
 
-- Single branch `master`. No generated data is committed; the workflow deploys a Pages artifact.
+- Single branch `master`. The only committed data is `data/merged_archive.json`, rolled monthly by the workflow; do not edit it by hand (re-run `python scripts/sync.py --dry-run --roll-archive` instead). Everything else is recomputed and deployed as a Pages artifact.
 - Manual queue adjustments go into `config/overrides.yaml`, grouping rules into `config/categories.yaml`, global settings into `config/settings.yaml`.
 - Backend: Python 3.11+, standard library plus PyYAML (Pillow only for `scripts/favicon.py`). Frontend: plain HTML/CSS/JS, no framework, no build step.
 - The page UI text is English.
