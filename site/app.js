@@ -113,6 +113,7 @@ function renderHeader() {
   reviewer.href = `https://github.com/${d.reviewer}`;
   $("request-btn").href = `${repoUrl}/issues/new?template=review-request.yml`;
   $("source-link").href = repoUrl;
+  $("sync-link").href = `${repoUrl}/actions/workflows/update.yml`;
   $("updated").textContent = `Updated ${ago(d.generated_at)} ago · ${new Date(d.generated_at).toLocaleString()}`;
 }
 
@@ -310,12 +311,39 @@ function render() {
 
 // ---- boot ------------------------------------------------------------------
 
+async function fetchData() {
+  // The query string bypasses any cached copy (Pages caches for 10 min).
+  const resp = await fetch(`data.json?t=${Date.now()}`, { cache: "no-store" });
+  if (!resp.ok) throw new Error(`data.json: HTTP ${resp.status}`);
+  return resp.json();
+}
+
+// Reload: fetch the latest data.json and re-render, keeping the current
+// view (group-by, filters, search). It does not start a sync.
+async function reload() {
+  const btn = $("reload");
+  const note = $("reload-status");
+  btn.disabled = true;
+  note.textContent = "Loading…";
+  try {
+    const data = await fetchData();
+    const changed = data.generated_at !== state.data.generated_at;
+    state.data = data;
+    renderHeader();
+    render();
+    note.textContent = changed ? "New data loaded." : "Already the latest sync.";
+  } catch (e) {
+    note.textContent = `Reload failed (${e.message}).`;
+  } finally {
+    btn.disabled = false;
+    setTimeout(() => { note.textContent = ""; }, 4000);
+  }
+}
+
 async function main() {
   initTheme();
   try {
-    const resp = await fetch("data.json", { cache: "no-cache" });
-    if (!resp.ok) throw new Error(`data.json: HTTP ${resp.status}`);
-    state.data = await resp.json();
+    state.data = await fetchData();
   } catch (e) {
     $("error").textContent = `Could not load the review queue (${e.message}).`;
     $("error").hidden = false;
@@ -323,6 +351,7 @@ async function main() {
   }
   readHash();
   renderHeader();
+  $("reload").addEventListener("click", reload);
   const search = $("search");
   search.value = state.q;
   search.addEventListener("input", () => { state.q = search.value.trim(); render(); });

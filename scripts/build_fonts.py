@@ -32,6 +32,7 @@ UNICODES = [
     *range(0x2010, 0x2028),  # dashes, quotes, bullet, ellipsis
     *range(0x2030, 0x203B),  # per mille, primes, angle quotes
     *range(0x2190, 0x2194),  # arrows
+    0x21BB,                  # ↻ reload button
     0x25B8, 0x25BE,          # ▸ ▾ group toggles
     0x2600, 0x263E,          # ☀ ☾ theme toggle
     0x2709, 0x2715,          # ✉ ✕

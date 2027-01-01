@@ -1,6 +1,6 @@
 # pr-review-mailbox Design
 
-Status: v0.16 (2027-01-01), deployed.
+Status: v0.17 (2027-01-01), deployed.
 
 This document is the single source of truth for the design of this project. Every design change or new feature must update it in the same change (see `AGENTS.md`).
 
@@ -296,6 +296,7 @@ Single page, English, static.
 +---------------------------------------------------------------------------+
 ```
 
+- Reload and Run sync: a **↻ Reload** button next to "Updated … ago" re-fetches `data.json` (`?t=<now>`, `cache: "no-store"`) and re-renders in place, keeping group-by, filters and search, then says "New data loaded." or "Already the latest sync.". It does not start a sync and costs no GitHub API call, so it is open to everyone. Starting a sync needs write access (`workflow_dispatch`), and a static page cannot hold a token, so the footer only links **Run sync** to the workflow page (`/actions/workflows/update.yml`), where the reviewer clicks Run workflow; visitors see no run button there. Rejected alternatives: a prefilled "refresh" issue (spams issues, open to abuse) and a token-holding proxy such as a Cloudflare Worker (an extra backend to run).
 - Stat cards: one per status, plus a line with the open count, per-repo open counts and the median wait of `Queued` PRs. Clicking a card shows only that status; clicking it again clears the filter.
 - Group by: Status (default), Repo, Model, Feature, Type. Groups are `<details>` elements; all are open except "Merged" in the Status view. Empty groups are hidden. A PR with several tags in the grouped dimension appears in each of those groups. Inside a group open PRs are sorted by request time, merged PRs by merge time (latest first) after the open ones.
 - Merged PRs appear in the Status view only, unless the Merged status is selected as a filter (e.g. click the Merged card, then group by Model to see merged PRs per model). In any group at most 50 merged rows are shown first; a "Show 50 more (N left)" row appends the next 50 in place, so the open `<details>` is not re-rendered.
@@ -304,7 +305,7 @@ Single page, English, static.
 - Search matches title, number, author and requester.
 - Group-by, filters and search are kept in the URL hash so a view can be shared.
 - Icons: the favicon, the `apple-touch-icon` and the header logo are the reviewer's GitHub avatar, so they follow avatar changes. The favicon must be round, and browsers do not apply CSS to favicons, so `scripts/favicon.py` (run by the workflow after `sync.py`) downloads `https://github.com/<reviewer>.png` and writes `site/favicon.png`: 128 px, cut to a circle with a 4x supersampled anti-aliased mask on a transparent background (generated, git-ignored; a failure only warns). The header logo loads `https://github.com/<reviewer>.png` directly and is rounded with CSS; iOS rounds the `apple-touch-icon` itself. The login in `site/index.html` must match `reviewer` in `config/settings.yaml`.
-- Font: [LXGW Yozai](https://github.com/lxgw/yozai-font) v0.868 (SIL OFL 1.1), `15px/1.5 "Yozai", -apple-system, "Segoe UI", "Noto Sans", sans-serif` on `body`; every control inherits it (`font: inherit`). The official TTFs are about 15 MB each, so `scripts/build_fonts.py` (dev-only, fonttools + brotli) keeps ASCII, Latin-1, general punctuation, arrows and the UI symbols (▸ ▾ ☀ ☾ ✉ ✕) as WOFF2 in `site/fonts/` (about 24 KB per weight, committed with `OFL.txt`). Two faces: Regular for 400 and Medium for 500-700 (the release has no Bold, so bold text is Medium). The regular face is preloaded; `font-display: swap`. Self-hosted rather than the `@chinese-fonts/yozai` CDN package: no third-party request, and the CDN has the older v0.85. Subsetting is allowed by the OFL; the reserved names are only "Y.Oz" / "YOz".
+- Font: [LXGW Yozai](https://github.com/lxgw/yozai-font) v0.868 (SIL OFL 1.1), `15px/1.5 "Yozai", -apple-system, "Segoe UI", "Noto Sans", sans-serif` on `body`; every control inherits it (`font: inherit`). The official TTFs are about 15 MB each, so `scripts/build_fonts.py` (dev-only, fonttools + brotli) keeps ASCII, Latin-1, general punctuation, arrows and the UI symbols (▸ ▾ ↻ ☀ ☾ ✉ ✕) as WOFF2 in `site/fonts/` (about 24 KB per weight, committed with `OFL.txt`). Two faces: Regular for 400 and Medium for 500-700 (the release has no Bold, so bold text is Medium). The regular face is preloaded; `font-display: swap`. Self-hosted rather than the `@chinese-fonts/yozai` CDN package: no third-party request, and the CDN has the older v0.85. Subsetting is allowed by the OFL; the reserved names are only "Y.Oz" / "YOz".
 - Theme: follows `prefers-color-scheme` by default; the toggle stores the choice in `localStorage`. An inline script in `<head>` sets the theme before the first paint. Colors are CSS variables on `:root` and `[data-theme="dark"]` (GitHub-like palette, one color per status).
 - Caching: GitHub Pages serves every file with `cache-control: max-age=600`, so a browser could combine a cached old `styles.css` with a newer page (seen 2027-01-01: status colors looked wrong after the recolor). The workflow therefore rewrites the asset links in `site/index.html` to `styles.css?v=<commit>` and `app.js?v=<commit>` before upload; `data.json` is fetched with `cache: "no-cache"`.
 - Security: all text from GitHub is inserted with `textContent` (never `innerHTML`); links are built only from validated `owner/repo/number`.
@@ -386,3 +387,4 @@ Single page, English, static.
 - 2027-01-01 v0.14: page font changed to Times New Roman (15 px).
 - 2027-01-01 v0.15: page font changed to LXGW Yozai (self-hosted Latin WOFF2 subset, Regular + Medium).
 - 2027-01-01 v0.16: issue events run the sync only for `review-request` issues; concurrency moved to the sync job.
+- 2027-01-01 v0.17: ↻ Reload button (re-fetch data.json in place, for everyone) and a footer Run sync link to the workflow page (maintainer only); ↻ added to the font subset.

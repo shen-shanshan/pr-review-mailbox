@@ -39,7 +39,11 @@
   </header>
 
   <main class="wrap">
-    <p id="updated" class="muted"></p>
+    <div class="updated-row">
+      <span id="updated" class="muted"></span>
+      <button id="reload" class="reload" type="button" title="Load the latest synced data without reloading the page">↻ Reload</button>
+      <span id="reload-status" class="muted" aria-live="polite"></span>
+    </div>
 
     <section id="stats" class="stats" aria-label="Queue summary"></section>
     <p id="substats" class="muted substats"></p>
@@ -61,6 +65,7 @@
   <footer class="wrap footer muted">
     Updated hourly by GitHub Actions ·
     <a id="source-link" href="#">Source</a> ·
+    <a id="sync-link" href="#" title="Maintainers only: open the workflow page and click Run workflow">Run sync</a> ·
     Only PRs requested here or already reviewed are listed.
   </footer>
 

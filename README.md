@@ -33,6 +33,8 @@ The page lists PRs requested through this mailbox and PRs that were already revi
 - Merged PRs are listed in the Status view (50 at a time, with a **Show more** button). Other groupings show open PRs only, unless the Merged card is selected.
 - **Group by** Status, Repo, Model, Feature or Type. PRs are tagged automatically from their title tags, labels and changed files.
 - Click any tag to filter by it; use the search box for title, number, author or requester. The current view is kept in the URL, so it can be shared.
+- **↻ Reload** (next to "Updated … ago") loads the latest synced data without reloading the page or losing the current view. It does not start a sync.
+- **Run sync** in the footer is for the owner: it opens the workflow page, where **Run workflow** starts a sync right away.
 - Switch between light and dark themes with the button in the top-right corner.
 - The site icon (browser tab and header) is the reviewer's GitHub avatar, shown as a circle.
 

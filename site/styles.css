@@ -112,7 +112,18 @@ a:hover { text-decoration: underline; }
 }
 [data-theme="light"] .icon-moon, [data-theme="dark"] .icon-sun { display: none; }
 
-#updated { margin: 16px 0 10px; font-size: 13px; }
+.updated-row { display: flex; align-items: center; gap: 8px; margin: 16px 0 10px; font-size: 13px; flex-wrap: wrap; }
+.reload {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  padding: 1px 10px;
+  font: inherit;
+  cursor: pointer;
+}
+.reload:hover { border-color: var(--muted); }
+.reload:disabled { opacity: .6; cursor: progress; }
 
 /* Stat cards */
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }

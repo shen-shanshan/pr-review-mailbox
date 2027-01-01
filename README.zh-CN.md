@@ -33,6 +33,8 @@
 - 已合入的 PR 只在 Status 视图中列出（每次显示 50 个，底部 **Show more** 按钮继续展开）；其它分组方式只显示 open 的 PR，除非选中了 Merged 卡片。
 - **Group by** 可按 Status、Repo、Model、Feature、Type 分组。PR 会根据标题 tag、label 和改动文件自动打标签。
 - 点击任意标签即可按它筛选；搜索框支持标题、编号、作者和请求者。当前视图保存在 URL 中，可以直接分享。
+- **↻ Reload**（在 "Updated … ago" 旁边）会加载最新一次同步的数据，不刷新整个页面，也不会丢失当前的分组和筛选；它不会触发同步。
+- 页面底部的 **Run sync** 供仓库所有者使用：打开 workflow 页面后点 **Run workflow** 即可立即触发一次同步。
 - 右上角按钮切换 light / dark 主题。
 - 网站图标（浏览器标签页和页面左上角）使用 reviewer 的 GitHub 头像，显示为圆形。
 
