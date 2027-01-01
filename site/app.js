@@ -178,11 +178,17 @@ function renderFilters() {
   box.hidden = !any;
 }
 
+// Meta line parts; each part is a string or an array of strings / nodes.
 function metaFor(pr) {
   const parts = [`by ${pr.author}`];
   if (pr.requests.length) {
-    const who = pr.requests.map((r) => `@${r.requester} (#${r.issue})`).join(", ");
-    parts.push(`requested by ${who}`);
+    const who = ["requested by "];
+    pr.requests.forEach((r, i) => {
+      if (i) who.push(", ");
+      who.push(`@${r.requester} (#${r.issue})`);
+      if (r.vip) who.push(" ", el("span", { class: "badge badge-vip", title: "VIP requester: queued first" }, "VIP"));
+    });
+    parts.push(who);
   }
   const r = pr.last_review;
   switch (pr.status) {
@@ -209,7 +215,7 @@ function metaFor(pr) {
       parts.push(`merged ${ago(pr.closed_at)} ago`);
       break;
   }
-  return parts.join("  ·  ");
+  return parts;
 }
 
 function renderRow(pr) {
@@ -221,7 +227,9 @@ function renderRow(pr) {
   title.textContent = pr.title;
   title.href = pr.url;
   row.querySelector(".badge-draft").hidden = !pr.draft;
-  row.querySelector(".pr-meta").textContent = metaFor(pr);
+  metaFor(pr).forEach((part, i) => {
+    row.querySelector(".pr-meta").append(...(i ? ["  ·  "] : []), ...[part].flat());
+  });
 
   const tags = row.querySelector(".pr-tags");
   for (const d of state.data.dimensions) {
@@ -251,7 +259,8 @@ function sortPrs(prs, groupId) {
   if (groupId === "merged") {
     return prs.sort((a, b) => (b.closed_at || "").localeCompare(a.closed_at || ""));
   }
-  return prs.sort((a, b) => a.requested_at.localeCompare(b.requested_at) || a.number - b.number);
+  // Queue order: VIP requests first, then by request time.
+  return prs.sort((a, b) => (b.vip - a.vip) || a.requested_at.localeCompare(b.requested_at) || a.number - b.number);
 }
 
 // Rows of one group: open PRs, then at most MERGED_PAGE merged PRs and a

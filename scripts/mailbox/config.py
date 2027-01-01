@@ -23,6 +23,10 @@ class Settings:
     repo_names: dict[str, str]  # lower-case "owner/name" -> canonical name
     request_label: str
     required_teams: list[dict] = field(default_factory=list)
+    vips: set[str] = field(default_factory=set)  # lower-case logins
+
+    def is_vip(self, login: str) -> bool:
+        return (login or "").lower() in self.vips
 
     def canonical_repo(self, repo: str) -> str | None:
         return self.repo_names.get(repo.lower())
@@ -58,6 +62,7 @@ def load_settings(config_dir: Path = CONFIG_DIR) -> Settings:
         repo_names=names,
         request_label=raw.get("request_label", "review-request"),
         required_teams=raw.get("required_teams") or [],
+        vips={v.lower() for v in raw.get("vips") or []},
     )
 
 

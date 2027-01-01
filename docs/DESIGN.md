@@ -1,6 +1,6 @@
 # pr-review-mailbox Design
 
-Status: v0.17 (2027-01-01), deployed.
+Status: v0.18 (2027-01-01), deployed.
 
 This document is the single source of truth for the design of this project. Every design change or new feature must update it in the same change (see `AGENTS.md`).
 
@@ -169,11 +169,11 @@ The page's "Request a review" button links to `https://github.com/shen-shanshan/
 
 1. Parse all PR refs from the `Pull requests` section of the body (the issue body is untrusted text; it is read from the API inside Python, never interpolated into a shell command). An issue created without the form but labeled `review-request` is parsed as a whole. Repository names are matched case-insensitively and normalized to the configured spelling. Lines without any PR ref are rejected as unparseable.
 2. Validate each ref: allowed repository, PR exists, PR is open, PR author is not the reviewer.
-3. Each requested PR is *owned* by the earliest open request issue (by creation time) in which it is valid or already acknowledged. For each PR of this issue not yet acknowledged:
+3. Each requested PR is *owned* by one open request issue in which it is valid or already acknowledged: the earliest VIP request (§6.1) if any, else the earliest request (by creation time). So a VIP re-requesting a PR that a non-VIP requested first takes it over; the earlier issue then reports the PR as "already requested in #<VIP issue>" and, if that was its only PR, is closed as a duplicate (the PR stays queued, now at the front). For each PR of this issue not yet acknowledged:
    - if this issue owns it, it is acknowledged;
    - otherwise it is a duplicate of the owning issue.
 4. Post one comment per run per issue (only if something new happened), listing:
-   - accepted PRs with their queue position ("#3 of 12 in the queue") and a link to the page,
+   - accepted PRs with their queue position ("#3 of 12 in the queue") and a link to the page; for a VIP requester also "@<login>, you are a VIP of this project, so your pull requests are placed at the front of the queue.",
    - duplicates with a link to the earlier issue,
    - rejected refs with the reason.
 5. Labels: add `repo:vllm` / `repo:amd-kernels` for the repos involved.
@@ -216,7 +216,16 @@ Team approvals (`scripts/mailbox/required.py`, configured as `required_teams` in
 - Approvals of anyone are read from the PR's `latestReviews` (latest review per author). The PR's changed files come from GraphQL (first 100); for larger PRs the full list is fetched from the REST files API (up to 3000).
 - The row shows "needs @<team> (<areas>)" where areas are the top-level directories (or root files) of the matching files.
 
-Queue order (used for "#N in the queue" and for sorting inside a group): request time only, earliest first. Request time is the earliest request issue, or the manual add time (`added_at` in overrides, else the PR's creation time), or the reviewer's first review time for PRs found by search. There is no priority in v1.
+Queue order (used for "#N in the queue" and for sorting inside a group): VIP requests first (§6.1), then request time, earliest first. Request time is the earliest request issue, or the manual add time (`added_at` in overrides, else the PR's creation time), or the reviewer's first review time for PRs found by search. There is no other priority.
+
+### 6.1 VIP requesters
+
+`vips` in `config/settings.yaml` lists GitHub logins (case-insensitive); initially `Fangzhou-Ai` and `whx-sjtu` (2027-01-01).
+
+- A PR is VIP when one of its request issues was opened by a VIP. Only the requester counts: a PR written by a VIP but requested by someone else, or found only by the reviewed-by search, is not VIP.
+- VIP PRs come first in the queue ("#1 of N") and in every group, ordered among themselves by request time.
+- The acknowledgement comment tells the VIP requester that their PRs were placed at the front of the queue because they are a VIP of this project.
+- The page shows a gold **VIP** badge after the requester in the row's meta line; `data.json` has `vip` on the PR and on each request.
 
 ## 7. Classification
 
@@ -300,7 +309,7 @@ Single page, English, static.
 - Stat cards: one per status, plus a line with the open count, per-repo open counts and the median wait of `Queued` PRs. Clicking a card shows only that status; clicking it again clears the filter.
 - Group by: Status (default), Repo, Model, Feature, Type. Groups are `<details>` elements; all are open except "Merged" in the Status view. Empty groups are hidden. A PR with several tags in the grouped dimension appears in each of those groups. Inside a group open PRs are sorted by request time, merged PRs by merge time (latest first) after the open ones.
 - Merged PRs appear in the Status view only, unless the Merged status is selected as a filter (e.g. click the Merged card, then group by Model to see merged PRs per model). In any group at most 50 merged rows are shown first; a "Show 50 more (N left)" row appends the next 50 in place, so the open `<details>` is not re-rendered.
-- Each row: `repo#number`, title, Draft badge, then "by <author> · requested by @<requester> (#<issue>) · <status-specific age>", clickable tags (status colored, `other` omitted), and a note line with the override note and the requesters' notes.
+- Each row: `repo#number`, title, Draft badge, then "by <author> · requested by @<requester> (#<issue>) [VIP] · <status-specific age>", clickable tags (status colored, `other` omitted), and a note line with the override note and the requesters' notes.
 - Tags on each row are clickable and add a filter; filters across dimensions are AND-ed, within one dimension OR-ed.
 - Search matches title, number, author and requester.
 - Group-by, filters and search are kept in the URL hash so a view can be shared.
@@ -335,8 +344,9 @@ Single page, English, static.
       "status": "queued",
       "queue_position": 1,
       "sources": ["request", "reviewed", "manual"],
-      "requests": [{"issue": 4, "requester": "bob", "created_at": "...", "notes": "..."}],
+      "requests": [{"issue": 4, "requester": "bob", "vip": false, "created_at": "...", "notes": "..."}],
       "requested_at": "...",
+      "vip": false,
       "last_review": {"state": "COMMENTED", "submitted_at": "..."},
       "last_push_at": "...",
       "closed_at": null,
@@ -367,7 +377,7 @@ Single page, English, static.
 
 - Trend charts would need persisted snapshots (e.g. a `data` branch); deferred.
 - Whether to also show CODEOWNERS-requested PRs as an optional, collapsed section.
-- Review priority (P0 / P1 in overrides, badge on the page, priority-first queue order); deferred by the reviewer on 2027-01-01.
+- Per-PR review priority (P0 / P1 in overrides); deferred by the reviewer on 2027-01-01. VIP requesters (§6.1) cover the main use.
 
 ## Changelog
 
@@ -388,3 +398,4 @@ Single page, English, static.
 - 2027-01-01 v0.15: page font changed to LXGW Yozai (self-hosted Latin WOFF2 subset, Regular + Medium).
 - 2027-01-01 v0.16: issue events run the sync only for `review-request` issues; concurrency moved to the sync job.
 - 2027-01-01 v0.17: ↻ Reload button (re-fetch data.json in place, for everyone) and a footer Run sync link to the workflow page (maintainer only); ↻ added to the font subset.
+- 2027-01-01 v0.18: VIP requesters (`vips` in settings: Fangzhou-Ai, whx-sjtu) go to the front of the queue, get a VIP note in the bot reply and a VIP badge on the page; a VIP request takes over a PR requested earlier by a non-VIP.

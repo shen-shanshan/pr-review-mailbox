@@ -242,6 +242,8 @@ button.badge { cursor: pointer; font-family: inherit; }
 button.badge:hover { border-color: var(--muted); color: var(--text); }
 .badge-status { color: var(--c); border-color: var(--c); }
 .badge-draft { color: var(--muted); }
+.badge-vip { color: #9a6700; border-color: #d4a72c; background: #fff8c5; font-weight: 600; line-height: 16px; padding: 0 6px; }
+[data-theme="dark"] .badge-vip { color: #e3b341; border-color: #9e6a03; background: #bb800926; }
 .badge-active { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 .badge .dim { opacity: .7; }
 

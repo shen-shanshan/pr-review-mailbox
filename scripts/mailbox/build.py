@@ -34,9 +34,16 @@ def request_time(t: Tracked) -> str:
     return min(times) if times else t.pr["createdAt"]
 
 
-def queue_positions(tracked: list[Tracked], status: dict[PRRef, str]) -> dict[PRRef, int]:
+def is_vip(t: Tracked, settings: Settings) -> bool:
+    """Requested by a VIP (the requester decides, not the PR author)."""
+    return any(settings.is_vip(i.requester) for i in t.requests)
+
+
+def queue_positions(tracked: list[Tracked], status: dict[PRRef, str],
+                    settings: Settings) -> dict[PRRef, int]:
+    """VIP requests first, then everything by request time."""
     queued = sorted((t for t in tracked if status[t.ref] == QUEUED),
-                    key=lambda t: (request_time(t), str(t.ref)))
+                    key=lambda t: (not is_vip(t, settings), request_time(t), str(t.ref)))
     return {t.ref: i + 1 for i, t in enumerate(queued)}
 
 
@@ -49,7 +56,7 @@ def build_data(tracked: list[Tracked], status: dict[PRRef, str],
                dimensions: list[dict], settings: Settings, generated_at: str,
                teams: list[RequiredTeam] = ()) -> dict:
     teams = list(teams)
-    positions = queue_positions(tracked, status)
+    positions = queue_positions(tracked, status, settings)
     prs = []
     for t in tracked:
         pr = t.pr
@@ -74,10 +81,12 @@ def build_data(tracked: list[Tracked], status: dict[PRRef, str],
             "sources": sorted(t.sources),
             "requests": [
                 {"issue": i.number, "requester": i.requester,
+                 "vip": settings.is_vip(i.requester),
                  "created_at": i.created_at, "notes": _truncate(i.notes)}
                 for i in sorted(t.requests, key=lambda i: i.created_at)
             ],
             "requested_at": request_time(t),
+            "vip": is_vip(t, settings),
             "last_review": ({"state": done[-1]["state"], "submitted_at": done[-1]["submittedAt"]}
                             if done else None),
             "last_push_at": last_push_at(pr),

@@ -110,9 +110,14 @@ def rejection(ref: PRRef, pr: dict | None, settings: Settings) -> str | None:
 
 def owned_refs(issues: list[RequestIssue], prs: dict[PRRef, dict | None],
                settings: Settings) -> dict[PRRef, int]:
-    """Map each requested PR to the earliest open issue that holds it."""
+    """Map each requested PR to the open issue that holds it: the earliest
+    VIP request, else the earliest request. A VIP re-requesting a PR that a
+    non-VIP requested first takes it over, so the PR moves to the front."""
+    def order(issue: RequestIssue) -> tuple:
+        return (not settings.is_vip(issue.requester), issue.created_at, issue.number)
+
     owner: dict[PRRef, int] = {}
-    for issue in sorted(issues, key=lambda i: (i.created_at, i.number)):
+    for issue in sorted(issues, key=order):
         for ref in issue.refs:
             if ref in owner:
                 continue
@@ -199,6 +204,9 @@ def decide(issue: RequestIssue, owner: dict[PRRef, int], prs: dict[PRRef, dict |
     if accepted:
         parts.append(f"Thanks @{issue.requester}! Added to @{reviewer}'s review queue:\n\n"
                      + "\n".join(accepted))
+        if settings.is_vip(issue.requester):
+            parts.append(f"@{issue.requester}, you are a VIP of this project, so your "
+                         "pull requests are placed at the front of the queue.")
     if duplicates:
         parts.append("Already in the queue through another request:\n\n" + "\n".join(duplicates))
     if rejected:

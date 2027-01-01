@@ -14,6 +14,8 @@ A public review queue and mailbox for [@shen-shanshan](https://github.com/shen-s
 4. You are mentioned in the issue whenever a review is submitted on one of the PRs.
 5. The issue closes by itself once all its PRs are merged or closed.
 
+Requests from the project's VIPs (listed in `config/settings.yaml`) always go to the front of the queue; the bot reply says so and the page shows a **VIP** badge next to the requester.
+
 Only open PRs in the two repositories above are accepted. A PR that is already in the queue is linked to its earlier request, and an issue with nothing to queue is closed with the reason.
 
 ## What the page shows
@@ -55,7 +57,7 @@ All configuration is in `config/` on `master`; a push goes live within minutes.
 
 | File | Purpose |
 |---|---|
-| [`config/settings.yaml`](config/settings.yaml) | Reviewer login, allowed repositories, teams required by rulesets (`required_teams`; keep the `vllm-ci-maintainers` member list up to date) |
+| [`config/settings.yaml`](config/settings.yaml) | Reviewer login, allowed repositories, teams required by rulesets (`required_teams`; keep the `vllm-ci-maintainers` member list up to date), VIP requesters (`vips`) |
 | [`config/categories.yaml`](config/categories.yaml) | Rules for the Model, Feature and Type groups (title tags, title regex, labels, changed-file paths, repositories) |
 | [`config/overrides.yaml`](config/overrides.yaml) | Manual adjustments for single PRs: `add` (track without a request), `hide`, `note`, `groups` |
 

@@ -15,6 +15,13 @@ repos:
   - name: Inferact/amd-kernels
     short: amd-kernels
 
+# VIP requesters (GitHub logins, case-insensitive). PRs requested by a VIP
+# go to the front of the queue, the bot reply says so, and the page shows a
+# VIP badge next to the requester (docs/DESIGN.md §6).
+vips:
+  - Fangzhou-Ai
+  - whx-sjtu
+
 # Label that marks review request issues (added by the issue form). Also
 # written in .github/workflows/update.yml (job condition) and the issue form.
 request_label: review-request

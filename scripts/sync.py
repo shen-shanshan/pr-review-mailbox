@@ -140,7 +140,7 @@ def main() -> int:
     items = [t for t in tracked.values() if visible(t)]
     teams = load_required_teams(gh, settings.required_teams)
     status = compute_statuses(items, settings.reviewer, teams)
-    positions = queue_positions(items, status)
+    positions = queue_positions(items, status, settings)
     queue_len = len(positions)
 
     # 5. Handle open request issues.

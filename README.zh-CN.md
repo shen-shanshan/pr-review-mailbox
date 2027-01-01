@@ -14,6 +14,8 @@
 4. 每当这些 PR 收到 review，你都会在 issue 里被 @ 通知。
 5. 所有 PR 都合入或关闭后，issue 会自动关闭。
 
+本项目 VIP（名单在 `config/settings.yaml` 中）提交的请求永远排在队列最前面；bot 的回复会说明这一点，页面上请求者旁边也会显示 **VIP** 徽章。
+
 只接受上面两个仓库中处于 open 状态的 PR。已经在队列里的 PR 会关联到之前的请求；没有任何可排队 PR 的 issue 会附上原因后关闭。
 
 ## 网页展示内容
@@ -55,7 +57,7 @@ GitHub Actions workflow（[`update.yml`](.github/workflows/update.yml)）每小�
 
 | 文件 | 作用 |
 |---|---|
-| [`config/settings.yaml`](config/settings.yaml) | reviewer 账号、允许的仓库、ruleset 要求的团队（`required_teams`；`vllm-ci-maintainers` 成员名单需手动保持最新） |
+| [`config/settings.yaml`](config/settings.yaml) | reviewer 账号、允许的仓库、ruleset 要求的团队（`required_teams`；`vllm-ci-maintainers` 成员名单需手动保持最新）、VIP 名单（`vips`） |
 | [`config/categories.yaml`](config/categories.yaml) | Model、Feature、Type 分组规则（标题 tag、标题正则、label、改动文件路径、仓库） |
 | [`config/overrides.yaml`](config/overrides.yaml) | 对单个 PR 的手动调整：`add`（不经请求直接加入）、`hide`、`note`、`groups` |
 
