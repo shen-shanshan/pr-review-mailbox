@@ -6,12 +6,12 @@
   <title>PR Review Mailbox</title>
   <meta name="description" content="Pull requests waiting for review, and a mailbox to request one.">
   <script>
-    // Set the theme before the first paint to avoid a flash.
+    // Set the theme before the first paint to avoid a flash. Dark unless
+    // the visitor picked light with the toggle before.
     (function () {
       var saved = null;
       try { saved = localStorage.getItem("theme"); } catch (e) {}
-      var dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
-      document.documentElement.dataset.theme = dark ? "dark" : "light";
+      document.documentElement.dataset.theme = saved === "light" ? "light" : "dark";
     })();
   </script>
   <link rel="icon" type="image/png" href="favicon.png">
