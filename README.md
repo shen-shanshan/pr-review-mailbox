@@ -76,15 +76,16 @@ python scripts/sync.py --dry-run                  # real data, no writes to GitH
 python -m http.server -d site 8000                # preview at http://localhost:8000
 ```
 
-`sync.py` uses `MAILBOX_TOKEN`, `GITHUB_TOKEN`, or your `gh` login, in that order. With `--dry-run` it only prints the comments, labels and closes it would make.
+`sync.py` reads with `MAILBOX_TOKEN` and writes with `GITHUB_TOKEN`; each falls back to the other, then to your `gh` login. With `--dry-run` it only prints the comments, labels and closes it would make.
 
 ## Deployment
 
 1. Make the repository public.
 2. Settings → Pages → Source: **GitHub Actions**.
-3. Push to `master` (or run the workflow by hand); the first run creates the labels and deploys the page.
+3. Create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new) with **Repository access: Public repositories** and no extra permissions, and save it as the repository secret `MAILBOX_TOKEN` (Settings → Secrets and variables → Actions, or `gh secret set MAILBOX_TOKEN`).
+4. Push to `master` (or run the workflow by hand); the first run creates the labels and deploys the page.
 
-The workflow uses the built-in `GITHUB_TOKEN`. Only if it reports a permission error on search, create a fine-grained token with public read-only access and save it as the repository secret `MAILBOX_TOKEN`.
+`MAILBOX_TOKEN` is used only for reading (search and PR details): the built-in `GITHUB_TOKEN` cannot search other repositories. Replies, labels and closing issues use the built-in `GITHUB_TOKEN`, so they come from `github-actions[bot]`.
 
 ## Contributing
 

@@ -1,6 +1,6 @@
 # pr-review-mailbox Design
 
-Status: v0.4 (2027-01-01), implemented locally, not deployed yet.
+Status: v0.5 (2027-01-01), deployed.
 
 This document is the single source of truth for the design of this project. Every design change or new feature must update it in the same change (see `AGENTS.md`).
 
@@ -63,7 +63,8 @@ flowchart LR
 - Only one branch, `master`. It holds the code, the config and the manual overrides.
 - No data is committed. Each workflow run recomputes everything from the GitHub API and from state stored on the issues themselves (labels and hidden comment markers), then deploys the site as a Pages artifact (`actions/upload-pages-artifact` + `actions/deploy-pages`).
 - Any push to `master` triggers a run, so code and config changes go live within minutes. The reviewer never edits generated data by hand; manual adjustments go into `config/overrides.yaml`.
-- Public repositories only need the workflow's built-in `GITHUB_TOKEN` (`contents: read`, `issues: write`, `pages: write`, `id-token: write`). If the search API rejects `GITHUB_TOKEN` for cross-repo queries, fall back to an optional fine-grained PAT stored as secret `MAILBOX_TOKEN` (read-only public access). `scripts/sync.py` reads `MAILBOX_TOKEN`, then `GITHUB_TOKEN`, then the local `gh auth token`.
+- Two tokens. **Reads** (search, PR details, request issues) use `MAILBOX_TOKEN`, a fine-grained personal access token of the reviewer with read-only access to public repositories, stored as a repository secret. It is required: the workflow's `GITHUB_TOKEN` is a GitHub App token whose search API only covers this repository, so `reviewed-by:` searches in vllm / amd-kernels return nothing (seen on the first deployment, 2027-01-01). **Writes** (issue comments, labels, closing) use `GITHUB_TOKEN` (`issues: write`), so bot replies come from `github-actions[bot]`. Each falls back to the other, and locally to `gh auth token`. Without `MAILBOX_TOKEN` in Actions the run prints a warning.
+- Workflow permissions: `contents: read`, `issues: write`, `pages: write`, `id-token: write`.
 - Each run also makes sure the labels `review-request`, `repo:vllm` and `repo:amd-kernels` exist.
 - Runs are serialized with a workflow `concurrency` group, so two runs never comment on the same issue at once.
 
@@ -323,7 +324,7 @@ Single page, English, static.
 ## 11. Rollout
 
 1. Implement and test locally with `--dry-run` against the real API.
-2. Make the repository public, enable Pages with source "GitHub Actions", create labels `review-request`, `repo:vllm`, `repo:amd-kernels`.
+2. Make the repository public, enable Pages with source "GitHub Actions", add the `MAILBOX_TOKEN` secret (labels are created by the first run).
 3. Push; first run deploys the page; open one test request issue end to end.
 
 ## 12. Open questions / future
@@ -338,3 +339,4 @@ Single page, English, static.
 - 2027-01-01 v0.2: no review priority in v1 (queue order = request time); issue form fields carry placeholders and an intro block as the request template.
 - 2027-01-01 v0.3: first implementation. Merge commits do not count as pushes; path-based labels (`ci/build`) not used for Type; model group Kimi-K2 renamed Kimi; manual add without `added_at` uses the PR creation time; dup / reject / done markers and trusted-comment rule; groups open by default except Recently done; `data.json` fields finalized.
 - 2027-01-01 v0.4: an approval stands through later pushes; only a re-request moves an approved PR to Needs re-review.
+- 2027-01-01 v0.5: first deployment showed GITHUB_TOKEN search cannot see other repos; reads now use the required MAILBOX_TOKEN, writes keep GITHUB_TOKEN.

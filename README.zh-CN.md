@@ -76,15 +76,16 @@ python scripts/sync.py --dry-run                  # 使用真实数据，不写�
 python -m http.server -d site 8000                # 在 http://localhost:8000 预览
 ```
 
-`sync.py` 依次尝试 `MAILBOX_TOKEN`、`GITHUB_TOKEN` 和本地 `gh` 登录。加 `--dry-run` 时只打印将要发的评论、label 和关闭操作，不真正执行。
+`sync.py` 用 `MAILBOX_TOKEN` 读取、用 `GITHUB_TOKEN` 写入，两者互为后备，都没有时使用本地 `gh` 登录。加 `--dry-run` 时只打印将要发的评论、label 和关闭操作，不真正执行。
 
 ## 部署
 
 1. 把仓库设为 public。
 2. Settings → Pages → Source 选择 **GitHub Actions**。
-3. push 到 `master`（或手动运行 workflow）。第一次运行会创建 label 并部署网页。
+3. 创建一个 [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new)，**Repository access 选 Public repositories**，不加任何额外权限，保存为仓库 secret `MAILBOX_TOKEN`（Settings → Secrets and variables → Actions，或 `gh secret set MAILBOX_TOKEN`）。
+4. push 到 `master`（或手动运行 workflow）。第一次运行会创建 label 并部署网页。
 
-workflow 使用内置的 `GITHUB_TOKEN`。只有在它报 search 权限错误时，才需要创建一个只读公开仓库的 fine-grained token，保存为仓库 secret `MAILBOX_TOKEN`。
+`MAILBOX_TOKEN` 只用于读取（搜索和拉取 PR 信息），因为内置的 `GITHUB_TOKEN` 搜索不到其它仓库。回复、打 label、关闭 issue 仍使用内置的 `GITHUB_TOKEN`，因此显示为 `github-actions[bot]` 发出。
 
 ## 参与贡献
 

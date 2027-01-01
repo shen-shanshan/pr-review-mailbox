@@ -31,10 +31,12 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements.txt
       # Issue text is read from the API inside sync.py and never
-      # interpolated into this workflow.
+      # interpolated into this workflow. MAILBOX_TOKEN (read-only user token)
+      # is used for reads, GITHUB_TOKEN for issue comments and labels.
       - name: Sync
         env:
-          GITHUB_TOKEN: ${{ secrets.MAILBOX_TOKEN || secrets.GITHUB_TOKEN }}
+          MAILBOX_TOKEN: ${{ secrets.MAILBOX_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python scripts/sync.py
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

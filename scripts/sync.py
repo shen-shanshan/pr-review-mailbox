@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -37,6 +38,10 @@ def main() -> int:
     dimensions = load_categories()
     overrides = load_overrides(settings)
     gh = GitHub(dry_run=args.dry_run)
+    if os.environ.get("GITHUB_ACTIONS") and not os.environ.get("MAILBOX_TOKEN"):
+        print("::warning::MAILBOX_TOKEN is not set; the Actions GITHUB_TOKEN cannot "
+              "search other repositories, so reviewed PRs will be missing. "
+              "See README, Deployment.")
     box = settings.mailbox_repo
     now = dt.datetime.now(dt.timezone.utc)
     cutoff = iso(now - dt.timedelta(days=settings.done_retention_days))
