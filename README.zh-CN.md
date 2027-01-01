@@ -6,7 +6,7 @@
 
 **网页：** https://shen-shanshan.github.io/pr-review-mailbox/
 
-## 请求 review
+## Request Review
 
 1. 点击网页上的 **Request Review**（或[直接打开表单](https://github.com/shen-shanshan/pr-review-mailbox/issues/new?template=review-request.yml)）。
 2. 按行填写 PR，可以是链接，也可以是 `owner/repo#number`；备注可选。

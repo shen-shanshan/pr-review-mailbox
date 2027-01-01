@@ -1,6 +1,6 @@
-name: Request a review
+name: Request Review
 description: Ask @shen-shanshan to review pull requests in vllm-project/vllm or Inferact/amd-kernels.
-title: "[Review request] "
+title: "[Request Review] "
 labels: ["review-request"]
 body:
   - type: markdown

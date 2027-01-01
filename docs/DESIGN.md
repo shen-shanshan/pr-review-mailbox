@@ -1,6 +1,6 @@
 # pr-review-mailbox Design
 
-Status: v0.25 (2027-01-01), deployed.
+Status: v0.26 (2027-01-01), deployed.
 
 This document is the single source of truth for the design of this project. Every design change or new feature must update it in the same change (see `AGENTS.md`).
 
@@ -143,7 +143,7 @@ Fetching every merged PR on each run made a sync take about 50 s (272 PRs fetche
 
 ### 5.1 Issue form (`review-request.yml`)
 
-- Title prefix: `[Review request] `
+- Form name: `Request Review` (same as the page button); title prefix: `[Request Review] ` (renamed from "Request a review" / `[Review request] ` on 2027-01-01; only the form defaults changed, the label is still `review-request` and titles are not parsed).
 - Labels added automatically: `review-request`
 - Fields:
   - `prs` (textarea, required): one PR per line, as a URL (`https://github.com/vllm-project/vllm/pull/12345`) or a short ref (`vllm-project/vllm#12345`).
@@ -408,3 +408,4 @@ Single page, English, static.
 - 2027-01-01 v0.23: each PR is listed once per group-by view, under its primary (first) group; Feature groups reordered specific-first with ROCm last.
 - 2027-01-01 v0.24: default theme is dark (no longer follows the OS setting); a saved toggle choice still wins.
 - 2027-01-01 v0.25: header button renamed from "Request a review" to "Request Review".
+- 2027-01-01 v0.26: issue form renamed "Request Review" and its title prefix `[Request Review] `; README sections renamed to match.
