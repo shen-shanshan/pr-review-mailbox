@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+from .required import RequiredTeam, missing_team_approvals
+
 QUEUED = "queued"
 NEEDS_REREVIEW = "needs_rereview"
 WAITING_ON_AUTHOR = "waiting_on_author"
+WAITING_ON_CI = "waiting_on_ci"
 APPROVED = "approved"
 DONE = "done"
 
@@ -12,6 +15,7 @@ STATUSES = [
     (QUEUED, "Queued"),
     (NEEDS_REREVIEW, "Needs re-review"),
     (WAITING_ON_AUTHOR, "Waiting on author"),
+    (WAITING_ON_CI, "Waiting on CI maintainers"),
     (APPROVED, "Approved"),
     (DONE, "Recently done"),
 ]
@@ -51,7 +55,7 @@ def rerequested_after(pr: dict, reviewer: str, since: str) -> bool:
     return False
 
 
-def compute_status(pr: dict, reviewer: str) -> str:
+def compute_status(pr: dict, reviewer: str, teams: list[RequiredTeam] = ()) -> str:
     if pr.get("state") != "OPEN":
         return DONE
     done = reviews(pr)
@@ -63,7 +67,8 @@ def compute_status(pr: dict, reviewer: str) -> str:
     # An approval stands through later pushes; only a re-request reopens it.
     decisive = [r for r in done if r["state"] in ("APPROVED", "CHANGES_REQUESTED", "DISMISSED")]
     if decisive and decisive[-1]["state"] == "APPROVED":
-        return APPROVED
+        # Approved by the reviewer, but a ruleset still needs a team's approval.
+        return WAITING_ON_CI if missing_team_approvals(pr, list(teams)) else APPROVED
     push = last_push_at(pr)
     if push and push > last:
         return NEEDS_REREVIEW

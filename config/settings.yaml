@@ -20,3 +20,21 @@ done_retention_days: 14
 
 # Label that marks review request issues (added by the issue form).
 request_label: review-request
+
+# Teams whose approval a repository's ruleset requires for some paths
+# (docs/DESIGN.md §6, "Waiting on CI maintainers"). The file patterns are read
+# live from the ruleset's `required_reviewers` entry for `team_id`. Team
+# membership is not public, so `members` is used unless the token can read
+# the team; keep it in sync with the team page.
+required_teams:
+  - repo: vllm-project/vllm
+    team: vllm-ci-maintainers
+    team_id: 20354355
+    members:
+      - AndreasKaratzas
+      - jikunshang
+      - khluu
+      - Rohan138
+      - Thangnguyenvn98
+      - ZJY0516
+      - micah-wil

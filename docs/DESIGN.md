@@ -1,6 +1,6 @@
 # pr-review-mailbox Design
 
-Status: v0.8 (2027-01-01), deployed.
+Status: v0.9 (2027-01-01), deployed.
 
 This document is the single source of truth for the design of this project. Every design change or new feature must update it in the same change (see `AGENTS.md`).
 
@@ -88,6 +88,7 @@ scripts/
     refs.py                           # PR refs and issue-form body parsing
     github.py                         # REST + GraphQL client (stdlib urllib), batched PR query
     status.py                         # review status (§6)
+    required.py                       # ruleset team approvals (§6)
     classify.py                       # rule-based tags (§7)
     intake.py                         # request issue decisions (§5), pure functions
     build.py                          # tracked set -> data.json (§9.1)
@@ -181,10 +182,18 @@ Computed per open tracked PR from the reviewer's reviews and the PR timeline:
 | `Queued` | The reviewer has not reviewed the PR yet. |
 | `Needs re-review` | The reviewer was re-requested after their latest review; or the PR is not approved and the author pushed a commit after the latest review. |
 | `Waiting on author` | The reviewer's latest review is `COMMENTED` or `CHANGES_REQUESTED` and nothing new happened since. |
+| `Waiting on CI maintainers` | Would be `Approved`, but the PR changes a file that a repository ruleset reserves for a team (vllm: `vllm-ci-maintainers` for `.buildkite/**`, `.github/workflows/**`, `docker/**`, `requirements/**`, ...) and no team member's latest review is `APPROVED`, so it cannot be merged yet. |
 | `Approved` | The reviewer's latest non-comment review is `APPROVED` and the reviewer was not re-requested since. Pushes after the approval do not change it (decided 2027-01-01, to keep rebases and small follow-ups from reopening approved PRs). |
 | `Done` | Merged or closed within `done_retention_days`; shown in "Recently done". |
 
 "Pushed after the review" is the latest of: the committer date of the last non-merge commit among the last 20 commits, and the time of a `HeadRefForcePushedEvent`. Merge commits (two or more parents, e.g. merging `main` into the PR branch) do not count, so keeping a branch up to date does not move a PR to `Needs re-review`. The committer date is used (not the author date) because a rebase updates it. `PENDING` (unsubmitted) reviews are ignored.
+
+Team approvals (`scripts/mailbox/required.py`, configured as `required_teams` in `config/settings.yaml`):
+
+- The file patterns are read on every run from the repository's active rulesets: every `pull_request` rule's `required_reviewers` entry whose reviewer is the configured `team_id`. Rulesets of public repositories are readable with any token, so the status follows rule changes in vllm automatically. If they cannot be read, the team is skipped with a warning (PRs then show `Approved`).
+- Team membership is not public, so the members come from `members` in the config unless the token can list the team (`/orgs/<org>/teams/<slug>/members`). The list must be kept in sync by hand.
+- Approvals of anyone are read from the PR's `latestReviews` (latest review per author). The PR's changed files come from GraphQL (first 100); for larger PRs the full list is fetched from the REST files API (up to 3000).
+- The row shows "needs @<team> (<areas>)" where areas are the top-level directories (or root files) of the matching files.
 
 Queue order (used for "#N in the queue" and for sorting inside a group): request time only, earliest first. Request time is the earliest request issue, or the manual add time (`added_at` in overrides, else the PR's creation time), or the reviewer's first review time for PRs found by search. There is no priority in v1.
 
@@ -196,7 +205,7 @@ Initial groups:
 
 | Dimension | Groups |
 |---|---|
-| Status | Queued, Needs re-review, Waiting on author, Approved (+ Recently done) |
+| Status | Queued, Needs re-review, Waiting on author, Waiting on CI maintainers, Approved (+ Recently done) |
 | Repo | vllm, amd-kernels |
 | Model | DeepSeek-V4.1-Flash, GLM-5.4, Kimi, MiniMax-M3.1, Qwen-VL family, MiniCPM, Other |
 | Feature | ViT CUDA Graph, Multimodal, ROCm, amd-kernels FlyDSL, MoE / EPLB, Attention, KV Cache / Offload, Frontend, Other |
@@ -308,13 +317,14 @@ Single page, English, static.
       "closed_at": null,
       "merged": false,
       "note": "...",
+      "needs_team_approval": [{"team": "vllm-ci-maintainers", "paths": [".buildkite"]}],
       "tags": {"status": ["queued"], "repo": ["vllm"], "model": ["dsv41-flash"], "feature": ["rocm"], "type": ["perf"]}
     }
   ]
 }
 ```
 
-`dimensions` lists Status and Repo first, then the configured dimensions, each ending with an `other` group. `state` is `open`, `merged` or `closed`; `queue_position` is set only for `queued` PRs. Request `notes` are whitespace-collapsed and cut to 200 characters when `data.json` is built. `site/data.json` is generated and git-ignored.
+`dimensions` lists Status and Repo first, then the configured dimensions, each ending with an `other` group. `state` is `open`, `merged` or `closed`; `queue_position` is set only for `queued` PRs; `needs_team_approval` is non-empty only for `waiting_on_ci` PRs. Request `notes` are whitespace-collapsed and cut to 200 characters when `data.json` is built. `site/data.json` is generated and git-ignored.
 
 ## 10. Testing
 
@@ -344,3 +354,4 @@ Single page, English, static.
 - 2027-01-01 v0.6: favicon and header logo use the reviewer's GitHub avatar.
 - 2027-01-01 v0.7: favicon is a generated round PNG of the avatar (scripts/favicon.py).
 - 2027-01-01 v0.8: removed the "Open requests" header link (and `request_label` from data.json).
+- 2027-01-01 v0.9: new status Waiting on CI maintainers (approved by the reviewer, but a ruleset still requires vllm-ci-maintainers for the changed files); full file list for PRs with more than 100 files; stat cards top-aligned.

@@ -165,6 +165,13 @@ class GitHub:
             for i, ref in enumerate(chunk):
                 repo_data = data.get(f"r{i}")
                 result[ref] = (repo_data or {}).get("pullRequest")
+        # GraphQL returns at most 100 files; complete the list for larger PRs
+        # (REST lists up to 3000), so path rules see every changed file.
+        for ref, pr in result.items():
+            files = (pr or {}).get("files") or {}
+            if files.get("totalCount", 0) > len(files.get("nodes") or []):
+                rest = self.get_all(f"/repos/{ref.repo}/pulls/{ref.number}/files")
+                files["nodes"] = [{"path": f["filename"]} for f in rest]
         return result
 
     # ---- writes ----------------------------------------------------------
@@ -207,10 +214,11 @@ fragment pr on PullRequest {
   author { login }
   repository { nameWithOwner }
   labels(first: 50) { nodes { name } }
-  files(first: 100) { nodes { path } }
+  files(first: 100) { totalCount nodes { path } }
   reviews(author: $reviewer, last: 50) {
     nodes { databaseId state submittedAt }
   }
+  latestReviews(first: 100) { nodes { state author { login } } }
   commits(last: 20) { nodes { commit { committedDate parents { totalCount } } } }
   pushes: timelineItems(last: 5, itemTypes: [HEAD_REF_FORCE_PUSHED_EVENT]) {
     nodes { ... on HeadRefForcePushedEvent { createdAt } }

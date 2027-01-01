@@ -23,6 +23,7 @@ class Settings:
     repo_names: dict[str, str]  # lower-case "owner/name" -> canonical name
     done_retention_days: int
     request_label: str
+    required_teams: list[dict] = field(default_factory=list)
 
     def canonical_repo(self, repo: str) -> str | None:
         return self.repo_names.get(repo.lower())
@@ -58,6 +59,7 @@ def load_settings(config_dir: Path = CONFIG_DIR) -> Settings:
         repo_names=names,
         done_retention_days=int(raw.get("done_retention_days", 14)),
         request_label=raw.get("request_label", "review-request"),
+        required_teams=raw.get("required_teams") or [],
     )
 
 

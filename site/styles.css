@@ -12,6 +12,7 @@
   --queued: #bf8700;
   --needs_rereview: #cf222e;
   --waiting_on_author: #8250df;
+  --waiting_on_ci: #bc4c00;
   --approved: #1a7f37;
   --done: #6e7781;
   --shadow: 0 1px 2px rgb(31 35 40 / 6%);
@@ -32,6 +33,7 @@
   --queued: #d29922;
   --needs_rereview: #f85149;
   --waiting_on_author: #ab7df8;
+  --waiting_on_ci: #f0883e;
   --approved: #3fb950;
   --done: #8b949e;
   --shadow: none;
@@ -110,6 +112,9 @@ a:hover { text-decoration: underline; }
   cursor: pointer;
   color: var(--text);
   font: inherit;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
 }
 .stat:hover { border-color: var(--c); }
 .stat[aria-pressed="true"] { background: var(--surface-2); border-color: var(--c); }

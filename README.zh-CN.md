@@ -25,6 +25,7 @@
 | Queued | 还没 review，按请求时间排队 |
 | Needs re-review | 作者再次请求 review；或者未 approve 时，作者在 review 之后推了新 commit（merge `main` 不算） |
 | Waiting on author | review 过，等待作者回应 |
+| Waiting on CI maintainers | 已 approve，但 PR 改了 CI 相关文件（vllm ruleset 中列出的 `.buildkite`、`docker`、`requirements` 等），还需要 `vllm-ci-maintainers` 成员 approve 才能合入 |
 | Approved | 已 approve；之后即使有新 commit 也保持 Approved，除非作者再次请求 review |
 | Recently done | 最近 14 天内合入或关闭 |
 
@@ -51,7 +52,7 @@ GitHub Actions workflow（[`update.yml`](.github/workflows/update.yml)）每小�
 
 | 文件 | 作用 |
 |---|---|
-| [`config/settings.yaml`](config/settings.yaml) | reviewer 账号、允许的仓库、"Recently done" 的保留天数 |
+| [`config/settings.yaml`](config/settings.yaml) | reviewer 账号、允许的仓库、"Recently done" 的保留天数、ruleset 要求的团队（`required_teams`；`vllm-ci-maintainers` 成员名单需手动保持最新） |
 | [`config/categories.yaml`](config/categories.yaml) | Model、Feature、Type 分组规则（标题 tag、标题正则、label、改动文件路径、仓库） |
 | [`config/overrides.yaml`](config/overrides.yaml) | 对单个 PR 的手动调整：`add`（不经请求直接加入）、`hide`、`note`、`groups` |
 

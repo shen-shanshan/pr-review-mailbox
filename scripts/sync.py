@@ -22,6 +22,7 @@ from mailbox.config import ROOT, load_categories, load_overrides, load_settings 
 from mailbox.github import GitHub  # noqa: E402
 from mailbox.intake import RequestIssue, decide, owned_refs  # noqa: E402
 from mailbox.refs import PRRef  # noqa: E402
+from mailbox.required import load_required_teams  # noqa: E402
 
 def iso(t: dt.datetime) -> str:
     return t.strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -110,7 +111,8 @@ def main() -> int:
         return True
 
     items = [t for t in tracked.values() if visible(t)]
-    status = compute_statuses(items, settings.reviewer)
+    teams = load_required_teams(gh, settings.required_teams)
+    status = compute_statuses(items, settings.reviewer, teams)
     positions = queue_positions(items, status)
     queue_len = len(positions)
 
@@ -125,7 +127,7 @@ def main() -> int:
             gh.close_issue(box, issue.number, d.close_reason)
 
     # 6. data.json.
-    data = build_data(items, status, dimensions, settings, iso(now))
+    data = build_data(items, status, dimensions, settings, iso(now), teams)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")

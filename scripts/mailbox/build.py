@@ -8,7 +8,8 @@ from .classify import OTHER, classify
 from .config import Override, Settings
 from .intake import RequestIssue
 from .refs import PRRef
-from .status import QUEUED, STATUSES, compute_status, last_push_at, reviews
+from .required import RequiredTeam, missing_team_approvals
+from .status import QUEUED, STATUSES, WAITING_ON_CI, compute_status, last_push_at, reviews
 
 NOTES_LIMIT = 200
 
@@ -45,7 +46,9 @@ def _truncate(text: str) -> str:
 
 
 def build_data(tracked: list[Tracked], status: dict[PRRef, str],
-               dimensions: list[dict], settings: Settings, generated_at: str) -> dict:
+               dimensions: list[dict], settings: Settings, generated_at: str,
+               teams: list[RequiredTeam] = ()) -> dict:
+    teams = list(teams)
     positions = queue_positions(tracked, status)
     prs = []
     for t in tracked:
@@ -79,6 +82,8 @@ def build_data(tracked: list[Tracked], status: dict[PRRef, str],
                             if done else None),
             "last_push_at": last_push_at(pr),
             "note": t.override.note if t.override else "",
+            "needs_team_approval": (missing_team_approvals(pr, teams)
+                                    if status[t.ref] == WAITING_ON_CI else []),
             "tags": tags,
         })
     prs.sort(key=lambda p: (p["requested_at"], p["repo"], p["number"]))
@@ -106,5 +111,6 @@ def build_data(tracked: list[Tracked], status: dict[PRRef, str],
     }
 
 
-def compute_statuses(tracked: list[Tracked], reviewer: str) -> dict[PRRef, str]:
-    return {t.ref: compute_status(t.pr, reviewer) for t in tracked}
+def compute_statuses(tracked: list[Tracked], reviewer: str,
+                     teams: list[RequiredTeam] = ()) -> dict[PRRef, str]:
+    return {t.ref: compute_status(t.pr, reviewer, teams) for t in tracked}

@@ -15,11 +15,12 @@ REVIEWER = SETTINGS.reviewer
 def pr(number=1, repo="vllm-project/vllm", title="[Bugfix] Fix a thing", state="OPEN",
        author="alice", reviews=(), commits=(), force_pushes=(), rerequests=(),
        labels=(), files=(), merged=False, created="2026-12-01T00:00:00Z", closed=None,
-       draft=False):
+       draft=False, approvals=()):
     """A PR as returned by the GraphQL `pr` fragment.
 
     reviews: (state, submittedAt[, id]) tuples of the reviewer's reviews.
     commits: committedDate strings, or (date, parents) tuples.
+    approvals: logins whose latest review (of anyone) is APPROVED.
     """
     return {
         "number": number,
@@ -33,7 +34,10 @@ def pr(number=1, repo="vllm-project/vllm", title="[Bugfix] Fix a thing", state="
         "author": {"login": author},
         "repository": {"nameWithOwner": repo},
         "labels": {"nodes": [{"name": n} for n in labels]},
-        "files": {"nodes": [{"path": p} for p in files]},
+        "files": {"totalCount": len(files), "nodes": [{"path": p} for p in files]},
+        "latestReviews": {"nodes": [
+            {"state": "APPROVED", "author": {"login": who}} for who in approvals
+        ]},
         "reviews": {"nodes": [
             {"state": r[0], "submittedAt": r[1], "databaseId": r[2] if len(r) > 2 else i + 1}
             for i, r in enumerate(reviews)

@@ -194,6 +194,12 @@ function metaFor(pr) {
     case "waiting_on_author":
       parts.push(`reviewed ${ago(r?.submitted_at)} ago`);
       break;
+    case "waiting_on_ci":
+      parts.push(`approved ${ago(r?.submitted_at)} ago`);
+      for (const n of pr.needs_team_approval || []) {
+        parts.push(`needs @${n.team} (${n.paths.join(", ")})`);
+      }
+      break;
     case "approved":
       parts.push(`approved ${ago(r?.submitted_at)} ago`);
       break;
